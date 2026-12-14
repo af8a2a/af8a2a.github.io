@@ -1,156 +1,64 @@
 import { defineConfig } from 'vitepress'
+import { sidebar } from './sidebar.generated.mts'
+
+const SITE_URL = 'https://af8a2a.github.io'
+const GITHUB = 'https://github.com/af8a2a'
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
-  title: "Reading&Note",
-  description: "Vivid Rendering",
+  lang: 'zh-CN',
+  title: 'Rendering Lab',
+  description: 'VividRP & Metallic: 实时渲染作品集与图形学笔记',
 
-  // Base path for GitHub Pages (repo name)
-  base: '/readings_notes/',
-
-  // Content is symlinked/referenced from ../content
+  // User site (af8a2a.github.io) is served from the domain root.
+  base: '/',
   srcDir: '../content',
+  cleanUrls: true,
+  lastUpdated: true,
+  appearance: 'force-dark',
+
+  sitemap: { hostname: SITE_URL },
+
+  head: [
+    ['meta', { name: 'theme-color', content: '#0f1115' }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:site_name', content: 'Rendering Lab' }],
+    ['meta', { property: 'og:image', content: `${SITE_URL}/images/metallic/hero_banner.jpg` }]
+  ],
 
   themeConfig: {
-    // https://vitepress.dev/reference/default-theme-config
+    // The site title (top-left) links home, so there is no separate Home item.
     nav: [
-      { text: 'Home', link: '/' },
-      { text: 'Posts', link: '/posts/' }
+      {
+        text: 'Projects',
+        activeMatch: '^/projects/',
+        items: [
+          { text: 'All Projects', link: '/projects/' },
+          { text: 'Metallic', link: '/projects/metallic/' },
+          { text: 'VividRP', link: '/projects/vividrp/' }
+        ]
+      },
+      { text: 'Research', link: '/notes/', activeMatch: '^/notes/' },
+      { text: 'About', link: '/about' }
     ],
 
-    sidebar: [
-      {
-            text: 'Posts',
-            items: [
-                  {
-                        text: 'Image Denoising',
-                        link: '/posts/image-denoising/'
-                  },
-                  {
-                        text: 'Topics',
-                        collapsed: false,
-                        link: '/posts/Topic/',
-                        items: [
-                              {
-                                    text: 'Advanced PostProcessing',
-                                    link: '/posts/Topic/advanced-postprocessing/'
-                              },
-                              {
-                                    text: 'Anti-Aliasing',
-                                    link: '/posts/Topic/anti-aliasing/'
-                              },
-                              {
-                                    text: 'Bindless',
-                                    link: '/posts/Topic/bindless/'
-                              },
-                              {
-                                    text: 'C++',
-                                    link: '/posts/Topic/c/'
-                              },
-                              {
-                                    text: 'ComputeShader',
-                                    link: '/posts/Topic/computeshader/'
-                              },
-                              {
-                                    text: 'Denoiser & Accumulation',
-                                    link: '/posts/Topic/denoiser-and-accumulation/'
-                              },
-                              {
-                                    text: 'DepthOfField',
-                                    link: '/posts/Topic/depthoffield/'
-                              },
-                              {
-                                    text: 'FavoritesBlog',
-                                    link: '/posts/Topic/favoritesblog/'
-                              },
-                              {
-                                    text: 'FidelityFX',
-                                    link: '/posts/Topic/fidelityfx/'
-                              },
-                              {
-                                    text: 'Fluid & Volumetric',
-                                    link: '/posts/Topic/fluid-and-volumetric/'
-                              },
-                              {
-                                    text: 'GlobalIllumination',
-                                    link: '/posts/Topic/globalillumination/'
-                              },
-                              {
-                                    text: 'Graphics Asset',
-                                    link: '/posts/Topic/graphics-asset/'
-                              },
-                              {
-                                    text: 'GraphicsAPI',
-                                    link: '/posts/Topic/graphicsapi/'
-                              },
-                              {
-                                    text: 'Lighting',
-                                    link: '/posts/Topic/lighting/'
-                              },
-                              {
-                                    text: 'LTC',
-                                    link: '/posts/Topic/ltc/'
-                              },
-                              {
-                                    text: 'Meshlet & MeshShader',
-                                    link: '/posts/Topic/meshlet-and-meshshader/'
-                              },
-                              {
-                                    text: 'Misc',
-                                    link: '/posts/Topic/misc/'
-                              },
-                              {
-                                    text: 'Performance',
-                                    link: '/posts/Topic/performance/'
-                              },
-                              {
-                                    text: 'PhysicallyBasedRendering',
-                                    link: '/posts/Topic/physicallybasedrendering/'
-                              },
-                              {
-                                    text: 'PostProcessingEffect',
-                                    link: '/posts/Topic/postprocessingeffect/'
-                              },
-                              {
-                                    text: 'RenderGraph',
-                                    link: '/posts/Topic/rendergraph/'
-                              },
-                              {
-                                    text: 'RTX',
-                                    link: '/posts/Topic/rtx/'
-                              },
-                              {
-                                    text: 'ScreenSpaceRaytracing',
-                                    link: '/posts/Topic/screenspaceraytracing/'
-                              },
-                              {
-                                    text: 'Shadow',
-                                    link: '/posts/Topic/shadow/'
-                              },
-                              {
-                                    text: 'SSAO',
-                                    link: '/posts/Topic/ssao/'
-                              },
-                              {
-                                    text: 'ToneMapping  &  ColorGrading',
-                                    link: '/posts/Topic/tonemapping--and--colorgrading/'
-                              },
-                              {
-                                    text: 'VRS',
-                                    link: '/posts/Topic/vrs/'
-                              },
-                              {
-                                    text: 'WorkGraphs',
-                                    link: '/posts/Topic/workgraphs/'
-                              }
-                        ]
-                  }
-            ]
-      }
-],
+    // Generated by `npm run sync` (runs automatically before dev/build).
+    sidebar,
 
-    socialLinks: [
-      { icon: 'github', link: 'https://github.com' }
-    ]
+    socialLinks: [{ icon: 'github', link: GITHUB }],
+
+    search: { provider: 'local' },
+
+    outline: { level: [2, 3], label: '本页目录' },
+    docFooter: { prev: '上一篇', next: '下一篇' },
+    lastUpdated: { text: '最后更新' },
+    returnToTopLabel: '回到顶部',
+    sidebarMenuLabel: '目录',
+    darkModeSwitchLabel: '外观',
+
+    footer: {
+      message: 'Built with VitePress',
+      copyright: '© af8a2a'
+    }
   }
 })

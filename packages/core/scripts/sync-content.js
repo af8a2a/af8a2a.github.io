@@ -1,181 +1,130 @@
+// Scans the content directory and generates `.vitepress/sidebar.generated.mts`,
+// a multi-sidebar keyed by section path:
+//   /projects/<name>/  -> one sidebar per project folder
+//   /notes/            -> reading notes
+//
+// Frontmatter supported on every page:
+//   title: "..."   sidebar text (falls back to first H1, then folder name)
+//   order: N       sort order (lower first, default 999)
+//   draft: true    hide from sidebar
+
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CONTENT_DIR = path.resolve(__dirname, '../../content')
-const POSTS_DIR = path.join(CONTENT_DIR, 'posts')
-const CONFIG_FILE = path.resolve(__dirname, '../.vitepress/config.mts')
+const OUTPUT_FILE = path.resolve(__dirname, '../.vitepress/sidebar.generated.mts')
 
-// Extract title from markdown frontmatter or first heading
-function extractTitle(filePath) {
-  const content = fs.readFileSync(filePath, 'utf-8')
-
-  // Try frontmatter title
-  const frontmatterMatch = content.match(/^---\s*\n([\s\S]*?)\n---/)
-  if (frontmatterMatch) {
-    const titleMatch = frontmatterMatch[1].match(/title:\s*["']?([^"'\n]+)["']?/)
-    if (titleMatch) return titleMatch[1].trim()
+function readFrontmatter(content) {
+  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/)
+  if (!match) return {}
+  const data = {}
+  for (const line of match[1].split(/\r?\n/)) {
+    const kv = line.match(/^(\w+):\s*(.*)$/)
+    if (kv) data[kv[1]] = kv[2].trim().replace(/^["']|["']$/g, '')
   }
-
-  // Try first h1 heading
-  const h1Match = content.match(/^#\s+(.+)$/m)
-  if (h1Match) return h1Match[1].trim()
-
-  // Fallback to folder/filename
-  return path.basename(path.dirname(filePath))
-    .replace(/-/g, ' ')
-    .replace(/\b\w/g, c => c.toUpperCase())
+  return data
 }
 
-// Extract order from frontmatter (optional)
-function extractOrder(filePath) {
+function readMeta(filePath) {
   const content = fs.readFileSync(filePath, 'utf-8')
-  const frontmatterMatch = content.match(/^---\s*\n([\s\S]*?)\n---/)
-  if (frontmatterMatch) {
-    const orderMatch = frontmatterMatch[1].match(/order:\s*(\d+)/)
-    if (orderMatch) return parseInt(orderMatch[1])
+  const fm = readFrontmatter(content)
+  const h1 = content.match(/^#\s+(.+)$/m)
+  const fallback = path.basename(filePath) === 'index.md'
+    ? path.basename(path.dirname(filePath))
+    : path.basename(filePath, '.md')
+  return {
+    title: fm.title || (h1 && h1[1].trim()) ||
+      fallback.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+    order: fm.order !== undefined ? parseInt(fm.order, 10) : 999,
+    draft: fm.draft === 'true'
   }
-  return 999
 }
 
-// Check if directory is a post folder (has index.md, no other .md files)
+// A folder with index.md and no child pages is a single post (images co-located).
 function isPostFolder(dir) {
-  const indexPath = path.join(dir, 'index.md')
-  if (!fs.existsSync(indexPath)) return false
-
-  const entries = fs.readdirSync(dir, { withFileTypes: true })
-  for (const entry of entries) {
-    // Has other markdown files = section folder
-    if (entry.isFile() && entry.name.endsWith('.md') && entry.name !== 'index.md') {
-      return false
-    }
-    // Has subdirectory with index.md = section folder
-    if (entry.isDirectory()) {
-      const subIndex = path.join(dir, entry.name, 'index.md')
-      if (fs.existsSync(subIndex)) return false
-    }
-  }
-  return true
+  if (!fs.existsSync(path.join(dir, 'index.md'))) return false
+  return !fs.readdirSync(dir, { withFileTypes: true }).some(e =>
+    (e.isFile() && e.name.endsWith('.md') && e.name !== 'index.md') ||
+    (e.isDirectory() && fs.existsSync(path.join(dir, e.name, 'index.md'))))
 }
 
-// Scan posts directory
-function scanPosts(dir, basePath = '/posts') {
+function scan(dir, basePath) {
   const items = []
-
-  if (!fs.existsSync(dir)) {
-    console.log(`Creating posts directory: ${dir}`)
-    fs.mkdirSync(dir, { recursive: true })
-    return items
-  }
-
-  const entries = fs.readdirSync(dir, { withFileTypes: true })
-
-  for (const entry of entries) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const fullPath = path.join(dir, entry.name)
-    const linkPath = `${basePath}/${entry.name.replace(/\.md$/, '')}`
+    const link = `${basePath}${entry.name.replace(/\.md$/, '')}`
 
     if (entry.isDirectory()) {
       const indexPath = path.join(fullPath, 'index.md')
       const hasIndex = fs.existsSync(indexPath)
-
       if (isPostFolder(fullPath)) {
-        // Single post with co-located images
-        items.push({
-          text: extractTitle(indexPath),
-          link: linkPath + '/',
-          order: extractOrder(indexPath)
-        })
-      } else if (hasIndex) {
-        // Section with children
-        const children = scanPosts(fullPath, linkPath)
-        items.push({
-          text: extractTitle(indexPath),
-          collapsed: false,
-          link: linkPath + '/',
-          items: children,
-          order: extractOrder(indexPath)
-        })
+        const meta = readMeta(indexPath)
+        if (!meta.draft) items.push({ text: meta.title, link: `${link}/`, order: meta.order })
       } else {
-        // Section without index
-        const children = scanPosts(fullPath, linkPath)
-        if (children.length > 0) {
-          items.push({
-            text: entry.name.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
-            collapsed: false,
-            items: children,
-            order: 999
-          })
-        }
+        const children = scan(fullPath, `${link}/`)
+        const meta = hasIndex ? readMeta(indexPath) : { title: entry.name, order: 999 }
+        if (meta.draft || (children.length === 0 && !hasIndex)) continue
+        items.push({
+          text: meta.title,
+          collapsed: false,
+          ...(hasIndex ? { link: `${link}/` } : {}),
+          items: children,
+          order: meta.order
+        })
       }
     } else if (entry.name.endsWith('.md') && entry.name !== 'index.md') {
-      // Standalone markdown file
-      items.push({
-        text: extractTitle(fullPath),
-        link: linkPath,
-        order: extractOrder(fullPath)
-      })
+      const meta = readMeta(fullPath)
+      if (!meta.draft) items.push({ text: meta.title, link, order: meta.order })
     }
   }
 
-  // Sort by order, then alphabetically
-  items.sort((a, b) => {
-    if (a.order !== b.order) return a.order - b.order
-    return a.text.localeCompare(b.text)
-  })
-
-  // Remove order field from output
+  items.sort((a, b) => a.order - b.order || a.text.localeCompare(b.text))
   return items.map(({ order, ...rest }) => rest)
 }
 
-// Generate sidebar config
-function generateSidebar() {
-  const posts = scanPosts(POSTS_DIR)
-
-  return [
-    {
-      text: 'Posts',
-      items: posts
-    }
-  ]
+function section(relDir, overviewText) {
+  const dir = path.join(CONTENT_DIR, relDir)
+  const base = `/${relDir.replace(/\\/g, '/')}/`
+  const indexPath = path.join(dir, 'index.md')
+  const title = fs.existsSync(indexPath) ? readMeta(indexPath).title : path.basename(dir)
+  const items = scan(dir, base)
+  if (fs.existsSync(indexPath)) items.unshift({ text: overviewText, link: base })
+  return [base, [{ text: title, items }]]
 }
 
-// Update config file
-function updateConfig() {
-  const sidebar = generateSidebar()
-  const sidebarJson = JSON.stringify(sidebar, null, 6)
-    .replace(/"([^"]+)":/g, '$1:')  // Remove quotes from keys
-    .replace(/"/g, "'")              // Use single quotes
-
-  let config = fs.readFileSync(CONFIG_FILE, 'utf-8')
-
-  // Replace sidebar section
-  const sidebarRegex = /sidebar:\s*\[[\s\S]*?\n\s*\],/
-  const newSidebar = `sidebar: ${sidebarJson},`
-
-  if (sidebarRegex.test(config)) {
-    config = config.replace(sidebarRegex, newSidebar)
-  } else {
-    console.error('Could not find sidebar section in config')
-    process.exit(1)
-  }
-
-  fs.writeFileSync(CONFIG_FILE, config)
-  console.log('✓ Sidebar config updated')
-  console.log(`  Found ${countPosts(sidebar[0].items)} posts`)
+function countPages(items) {
+  return items.reduce((n, i) => n + (i.items ? countPages(i.items) : 1), 0)
 }
 
-function countPosts(items) {
-  let count = 0
-  for (const item of items) {
-    if (item.items) {
-      count += countPosts(item.items)
-    } else {
-      count++
+function generate() {
+  const sidebar = {}
+
+  const projectsDir = path.join(CONTENT_DIR, 'projects')
+  if (fs.existsSync(projectsDir)) {
+    for (const e of fs.readdirSync(projectsDir, { withFileTypes: true })) {
+      if (!e.isDirectory()) continue
+      const [key, value] = section(path.join('projects', e.name), '概览')
+      sidebar[key] = value
     }
   }
-  return count
+
+  if (fs.existsSync(path.join(CONTENT_DIR, 'notes'))) {
+    const [key, value] = section('notes', '索引')
+    sidebar[key] = value
+  }
+
+  const body = JSON.stringify(sidebar, null, 2)
+  fs.writeFileSync(OUTPUT_FILE,
+    '// AUTO-GENERATED by scripts/sync-content.js. Do not edit by hand.\n' +
+    "import type { DefaultTheme } from 'vitepress'\n\n" +
+    `export const sidebar: DefaultTheme.SidebarMulti = ${body}\n`)
+
+  console.log('✓ Sidebar generated: .vitepress/sidebar.generated.mts')
+  for (const [key, groups] of Object.entries(sidebar)) {
+    console.log(`  ${key.padEnd(22)} ${countPages(groups[0].items)} pages`)
+  }
 }
 
-// Run
-updateConfig()
+generate()
