@@ -1,0 +1,24 @@
+---
+import { footerLinks } from '../data/site';
+import { isExternal, url } from '../lib/url';
+---
+
+<footer class="mt-14 border-t border-line pt-6 pb-10 text-[1.02rem] text-muted">
+  <nav class="flex flex-wrap gap-y-2" aria-label="Footer">
+    {
+      footerLinks.map((link, i) => (
+        <span class="whitespace-nowrap">
+          {i > 0 && <span class="mx-3 opacity-60">·</span>}
+          <a
+            href={url(link.href)}
+            class="text-ink transition-colors hover:text-accent"
+            target={isExternal(link.href) ? '_blank' : undefined}
+            rel={isExternal(link.href) ? 'noreferrer' : undefined}
+          >
+            {link.text}
+          </a>
+        </span>
+      ))
+    }
+  </nav>
+</footer>

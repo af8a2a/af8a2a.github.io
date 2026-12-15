@@ -1,0 +1,30 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { formatDate, url } from '../lib/url';
+
+interface Props {
+  articles: CollectionEntry<'articles'>[];
+}
+const { articles } = Astro.props;
+---
+
+<ul class="divide-y divide-line border-y border-line">
+  {
+    articles.map((a) => (
+      <li>
+        <a href={url(`/articles/${a.id}/`)} class="group flex flex-col gap-1 py-4 sm:flex-row sm:items-baseline sm:gap-6">
+          <time class="shrink-0 font-mono text-sm text-faint" datetime={a.data.date.toISOString()}>
+            {formatDate(a.data.date)}
+          </time>
+          <div class="min-w-0">
+            <span class="font-medium text-ink group-hover:text-accent">
+              {a.data.title}
+              {a.data.draft && <span class="ml-2 rounded bg-warm/15 px-1.5 py-0.5 text-xs text-warm">draft</span>}
+            </span>
+            {a.data.description && <p class="mt-1 text-sm text-muted">{a.data.description}</p>}
+          </div>
+        </a>
+      </li>
+    ))
+  }
+</ul>

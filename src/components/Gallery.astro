@@ -1,0 +1,33 @@
+---
+import { url } from '../lib/url';
+
+export interface GalleryItem {
+  src: string;
+  title?: string;
+  desc?: string;
+}
+
+interface Props {
+  items: GalleryItem[];
+  columns?: 2 | 3;
+}
+const { items, columns = 2 } = Astro.props;
+---
+
+<div class:list={['not-prose my-8 grid grid-cols-1 gap-4', columns === 3 ? 'md:grid-cols-3' : 'sm:grid-cols-2']}>
+  {
+    items.map((item) => (
+      <figure class="overflow-hidden rounded-[10px] border border-line bg-card">
+        <a href={url(item.src)} target="_blank" rel="noreferrer">
+          <img src={url(item.src)} alt={item.title ?? ''} loading="lazy" class="block aspect-video w-full object-cover transition duration-500 hover:scale-[1.02]" />
+        </a>
+        {(item.title || item.desc) && (
+          <figcaption class="flex flex-col gap-0.5 px-3.5 py-2.5 text-[0.85rem] leading-relaxed text-muted">
+            {item.title && <strong class="text-ink">{item.title}</strong>}
+            {item.desc && <span>{item.desc}</span>}
+          </figcaption>
+        )}
+      </figure>
+    ))
+  }
+</div>

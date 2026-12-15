@@ -1,0 +1,13 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { url } from '../lib/url';
+---
+
+<BaseLayout title="Not found">
+  <main class="mx-auto flex max-w-6xl flex-col items-start px-5 pt-24 md:px-8">
+    <p class="font-mono text-sm text-faint">404</p>
+    <h1 class="mt-2 text-3xl font-bold">这个页面不存在</h1>
+    <p class="mt-3 text-muted">站点刚从 VitePress 迁移过来，旧链接可能已经失效。</p>
+    <a href={url('/')} class="mt-6 text-accent hover:underline">← 回到首页</a>
+  </main>
+</BaseLayout>

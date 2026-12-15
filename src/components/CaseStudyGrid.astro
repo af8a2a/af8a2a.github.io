@@ -1,0 +1,31 @@
+---
+import type { CaseStudy } from '../data/site';
+import { isExternal, url } from '../lib/url';
+
+interface Props {
+  items: CaseStudy[];
+}
+const { items } = Astro.props;
+---
+
+<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+  {
+    items.map((c) =>
+      c.href ? (
+        <a
+          href={url(c.href)}
+          target={isExternal(c.href) ? '_blank' : undefined}
+          class="flex min-h-[66px] flex-col justify-center gap-1 rounded-[10px] bg-card px-4 py-3 transition hover:ring-1 hover:ring-accent"
+        >
+          <span class="text-[0.95rem] font-medium text-ink">{c.title}</span>
+          {c.project && <span class="text-xs text-faint">{c.project}</span>}
+        </a>
+      ) : (
+        <div class="flex min-h-[66px] flex-col justify-center gap-1 rounded-[10px] bg-card px-4 py-3 opacity-60">
+          <span class="text-[0.95rem] font-medium text-ink">{c.title}</span>
+          <span class="text-xs text-faint">{c.project ?? 'Coming soon'}</span>
+        </div>
+      ),
+    )
+  }
+</div>

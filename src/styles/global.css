@@ -1,0 +1,77 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+/* Design tokens: dark, cool steel with a warm highlight. Use as bg-panel, text-muted, etc. */
+@theme {
+  --color-bg: #0f1115;
+  --color-panel: #1f2735;
+  --color-card: #262d38;
+  --color-line: rgb(160 175 200 / 0.18);
+  --color-ink: #e6ebf2;
+  --color-muted: #9aa6b8;
+  --color-faint: #6b7686;
+  --color-accent: #8fb4e6;
+  --color-warm: #e0b07a;
+
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-bg);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: rgb(143 180 230 / 0.35);
+  }
+}
+
+/* Long-form content. Use together with the plugin classes:
+   class="prose prose-invert max-w-none prose-lab"
+   Unlayered on purpose so it overrides the typography defaults. */
+.prose-lab {
+  --tw-prose-invert-body: #c9d2de;
+  --tw-prose-invert-headings: var(--color-ink);
+  --tw-prose-invert-links: var(--color-accent);
+  --tw-prose-invert-bold: var(--color-ink);
+  --tw-prose-invert-code: #e8d3b5;
+  --tw-prose-invert-hr: var(--color-line);
+  --tw-prose-invert-th-borders: var(--color-line);
+  --tw-prose-invert-td-borders: var(--color-line);
+  --tw-prose-invert-quote-borders: var(--color-accent);
+  --tw-prose-invert-pre-bg: #161a20;
+
+  & a {
+    text-decoration-color: rgb(143 180 230 / 0.4);
+    text-underline-offset: 3px;
+  }
+  & a:hover {
+    text-decoration-color: currentColor;
+  }
+  & :where(code):not(:where(pre *))::before,
+  & :where(code):not(:where(pre *))::after {
+    content: none;
+  }
+  & :where(code):not(:where(pre *)) {
+    padding: 0.15em 0.4em;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.06);
+    font-weight: 500;
+  }
+  & pre {
+    border: 1px solid var(--color-line);
+  }
+  & img {
+    border-radius: 8px;
+  }
+  & table {
+    display: block;
+    overflow-x: auto;
+  }
+  & td code {
+    white-space: nowrap;
+  }
+}

@@ -1,0 +1,26 @@
+---
+title: Image Denoising
+---
+
+import ImageCompare from '../../components/react/ImageCompare.tsx';
+
+Image denoising removes noise from images while preserving important details.
+
+## Comparison
+
+<ImageCompare
+  client:visible
+  before="/images/image-denoising/noisy.png"
+  after="/images/image-denoising/denoised.png"
+  beforeLabel="Noisy"
+  afterLabel="Denoised"
+/>
+
+## Methods
+
+Common denoising approaches:
+
+- **Gaussian Filter**: simple blur, loses detail
+- **Bilateral Filter**: edge-preserving smoothing
+- **Non-Local Means**: patch-based averaging
+- **Deep Learning**: CNN/Transformer based methods

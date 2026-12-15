@@ -1,0 +1,49 @@
+---
+title: 浏览器里的实时 PBR：WebGPU 材质球
+description: 一个可以直接拖动参数的 Cook-Torrance GGX 材质球。优先使用 WebGPU，不支持时自动回退到 WebGL2。
+date: 2026-12-14
+tags: [WebGPU, WGSL, PBR, Interactive]
+---
+
+import PbrPlayground from '../../../components/react/PbrPlayground.tsx';
+
+下面这个画面是在你的浏览器里实时渲染的。拖动滑块改变粗糙度和金属度，或者在画面上左右拖动来移动光源。
+
+<PbrPlayground client:visible />
+
+左上角显示的是当前用的图形后端：支持 WebGPU 的浏览器（Chrome / Edge 113+、Safari 26+ 等）走 WGSL 管线，其余走 WebGL2 的 GLSL 版本，两边的着色模型完全一致。
+
+## 着色模型
+
+直接光部分是标准的 Cook-Torrance 微表面模型：
+
+```text
+f_r = D(h) · G(l, v) · F(v, h) / (4 · (n·l) · (n·v))  +  (1 − F) · (1 − metallic) · baseColor / π
+```
+
+- **D**：GGX / Trowbridge-Reitz 法线分布，α = roughness²
+- **G**：Smith-Schlick 遮蔽项，k = (roughness + 1)² / 8
+- **F**：Schlick 近似，F0 = lerp(0.04, baseColor, metallic)
+
+环境光用 split-sum 近似：反射方向上的环境颜色按粗糙度在「镜面反射」和「辐照度」之间插值，再乘上 Karis 的解析 EnvBRDF 拟合，省掉了预积分 LUT。
+
+```wgsl
+fn envBRDFApprox(F0: vec3f, rough: f32, NoV: f32) -> vec3f {
+  let c0 = vec4f(-1.0, -0.0275, -0.572, 0.022);
+  let c1 = vec4f(1.0, 0.0425, 1.04, -0.04);
+  let r = rough * c0 + c1;
+  let a004 = min(r.x * r.x, exp2(-9.28 * NoV)) * r.x + r.y;
+  let AB = vec2f(-1.04, 1.04) * a004 + r.zw;
+  return F0 * AB.x + AB.y;
+}
+```
+
+## 实现结构
+
+整个 Demo 只有一个全屏三角形和一个片元着色器，场景（球体、地面、软阴影）都是解析求交：
+
+- `src/lib/gfx/fullscreen.ts`：通用的全屏着色器渲染器，统一了 WebGPU 和 WebGL2 的 uniform 布局（`vec4` 数组）
+- `src/lib/gfx/pbr-shaders.ts`：同一套着色模型的 WGSL 和 GLSL 两份实现
+- `src/components/react/PbrPlayground.tsx`：React 组件，负责参数面板、尺寸适配，以及离开视口时暂停渲染
+
+以后的交互式文章可以直接复用 `createFullscreenRenderer`，只需要写新的着色器。

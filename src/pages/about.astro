@@ -1,0 +1,33 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { site } from '../data/site';
+import { url } from '../lib/url';
+---
+
+<BaseLayout title="About">
+  <main class="mx-auto max-w-6xl px-5 pt-10 md:px-8">
+    <div class="prose prose-invert max-w-3xl prose-lab">
+      <h1>About</h1>
+      <!-- TODO: 一两句自我介绍：方向、经历、目前在做什么 -->
+      <p>专注实时渲染与引擎开发。</p>
+
+      <h2>Projects</h2>
+      <ul>
+        <li><a href={url('/projects/metallic/')}>Metallic</a>：C++23 / Slang / Vulkan 1.4 渲染框架</li>
+        <li><a href={url('/projects/vividrp/')}>VividRP</a>：Unity 6 数据驱动渲染管线</li>
+      </ul>
+
+      <h2>Résumé</h2>
+      <!-- TODO: 把 PDF 放到 public/resume.pdf，然后在这里加下载链接 -->
+      <p>简历稍后提供。</p>
+
+      <h2 id="contact">Contact</h2>
+      <ul>
+        <li>GitHub：<a href={site.github} target="_blank" rel="noreferrer">{site.github.replace('https://', '')}</a></li>
+        <!-- <li>Email：<a href="mailto:you@example.com">you@example.com</a></li> -->
+      </ul>
+    </div>
+    <SiteFooter />
+  </main>
+</BaseLayout>

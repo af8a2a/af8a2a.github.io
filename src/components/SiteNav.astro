@@ -1,0 +1,57 @@
+---
+import { nav, site } from '../data/site';
+import { url } from '../lib/url';
+
+const path = Astro.url.pathname;
+const isActive = (href: string) => path.startsWith(url(href));
+---
+
+<header class="sticky top-0 z-40 border-b border-line/60 bg-bg/85 backdrop-blur">
+  <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 md:px-8">
+    <a href={url('/')} class="text-lg font-medium tracking-[0.04em] text-ink uppercase">
+      {site.name}
+    </a>
+
+    <nav class="hidden items-center gap-7 md:flex" aria-label="Main">
+      {
+        nav.map((item) => (
+          <a
+            href={url(item.href)}
+            class:list={[
+              'text-[0.95rem] transition-colors hover:text-ink',
+              isActive(item.href) ? 'text-ink' : 'text-muted',
+            ]}
+            aria-current={isActive(item.href) ? 'page' : undefined}
+          >
+            {item.text}
+          </a>
+        ))
+      }
+      <a href={site.github} target="_blank" rel="noreferrer" class="text-muted hover:text-ink" aria-label="GitHub">
+        <svg viewBox="0 0 16 16" class="size-5 fill-current" aria-hidden="true">
+          <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path>
+        </svg>
+      </a>
+    </nav>
+
+    <!-- Mobile: no-JS disclosure menu -->
+    <details class="group relative md:hidden">
+      <summary class="flex size-10 cursor-pointer list-none items-center justify-center rounded-md text-muted hover:text-ink [&::-webkit-details-marker]:hidden" aria-label="Menu">
+        <svg viewBox="0 0 24 24" class="size-6 stroke-current" fill="none" stroke-width="1.8" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" class="group-open:hidden"></path>
+          <path d="M6 6l12 12M18 6L6 18" class="hidden group-open:block"></path>
+        </svg>
+      </summary>
+      <nav class="absolute right-0 mt-2 flex w-48 flex-col rounded-lg border border-line bg-card p-2 shadow-xl" aria-label="Main">
+        {
+          nav.map((item) => (
+            <a href={url(item.href)} class:list={['rounded px-3 py-2 hover:bg-white/5', isActive(item.href) ? 'text-ink' : 'text-muted']}>
+              {item.text}
+            </a>
+          ))
+        }
+        <a href={site.github} target="_blank" rel="noreferrer" class="rounded px-3 py-2 text-muted hover:bg-white/5">GitHub ↗</a>
+      </nav>
+    </details>
+  </div>
+</header>

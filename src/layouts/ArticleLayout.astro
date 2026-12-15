@@ -1,0 +1,39 @@
+---
+import type { MarkdownHeading } from 'astro';
+import BaseLayout from './BaseLayout.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import Toc from '../components/Toc.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  image?: string;
+  headings?: MarkdownHeading[];
+}
+const { title, description, image, headings = [] } = Astro.props;
+const toc = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+---
+
+<BaseLayout title={title} description={description} image={image}>
+  <main class="mx-auto max-w-6xl px-5 pt-10 md:px-8">
+    <div class="grid gap-10 xl:grid-cols-[minmax(0,1fr)_220px]">
+      <div class="min-w-0">
+        <header class="mb-8 max-w-3xl">
+          <slot name="header" />
+        </header>
+        <article class="prose prose-invert max-w-3xl prose-lab">
+          <slot />
+        </article>
+        <slot name="after" />
+      </div>
+      {
+        toc.length > 1 && (
+          <aside class="hidden xl:block">
+            <Toc headings={toc} />
+          </aside>
+        )
+      }
+    </div>
+    <SiteFooter />
+  </main>
+</BaseLayout>

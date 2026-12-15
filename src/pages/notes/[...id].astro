@@ -1,0 +1,55 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import { getNotes } from '../../lib/content';
+import { url } from '../../lib/url';
+
+export async function getStaticPaths() {
+  const notes = await getNotes();
+  return notes.map((note) => ({ params: { id: note.id }, props: { note, notes } }));
+}
+
+const { note, notes } = Astro.props;
+const { Content } = await render(note);
+---
+
+<BaseLayout title={note.data.title}>
+  <main class="mx-auto max-w-6xl px-5 pt-10 md:px-8">
+    <div class="grid gap-10 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <aside class="hidden lg:block">
+        <nav class="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto pr-2 text-sm [scrollbar-width:thin]" aria-label="Notes">
+          <a href={url('/notes/')} class="mb-3 block text-xs font-semibold tracking-wider text-faint uppercase hover:text-ink">
+            Research Notes
+          </a>
+          <ul class="space-y-1">
+            {
+              notes.map((n) => (
+                <li>
+                  <a
+                    href={url(`/notes/${n.id}/`)}
+                    class:list={[
+                      'block rounded px-2 py-1 transition-colors',
+                      n.id === note.id ? 'bg-accent/10 text-accent' : 'text-muted hover:text-ink',
+                    ]}
+                  >
+                    {n.data.title}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+      </aside>
+
+      <div class="min-w-0">
+        <a href={url('/notes/')} class="text-sm text-muted hover:text-ink lg:hidden">← Research Notes</a>
+        <h1 class="mt-2 mb-6 text-3xl font-bold lg:mt-0">{note.data.title}</h1>
+        <article class="prose prose-invert max-w-3xl prose-lab">
+          <Content />
+        </article>
+      </div>
+    </div>
+    <SiteFooter />
+  </main>
+</BaseLayout>

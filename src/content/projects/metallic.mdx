@@ -1,0 +1,62 @@
+---
+title: Metallic
+subtitle: Vulkan Rendering Engine
+summary: 以 C++23 + Slang + Vulkan 1.4 为核心的实时渲染与离线参考统一实验框架，围绕数据驱动的 RenderGraph、现代 Vulkan RHI 与 Meshlet 流送架构构建。
+cover: /images/metallic/05_abeautifulgame_pt_dlss_rr.jpg
+repo: https://github.com/af8a2a/metallic
+tags: [C++23, Vulkan 1.4, Slang, RenderGraph, Path Tracing]
+order: 1
+---
+
+import Gallery from '../../components/Gallery.astro';
+import FrameTimeChart from '../../components/react/FrameTimeChart.tsx';
+
+export const shots = [
+  { src: '/images/metallic/01_groom_skinsss_vs_lss_pt.jpg', title: '实时毛发 + SkinSSS vs 硬件 LSS 光追', desc: '左：PPLL 发丝 + Separable Burley + Lumen GI + DLAA；右：动态 LSS BLAS + 6-Bounce PT + DLSS-RR' },
+  { src: '/images/metallic/02_sponza_lumen_gi_vsm.jpg', title: 'Lumen 风格 GI + VSM', desc: 'Surface Cache + Global Distance Field + Radiance Cache' },
+  { src: '/images/metallic/03_groom_hair_library.jpg', title: 'Chiang 2016 物理发质库', desc: '23,040 根发丝，6 类发质对比' },
+  { src: '/images/metallic/04_rift_valley_pcg_clouds.jpg', title: '4×4 km PCG 地形 + 动态体积云', desc: 'GPU-Driven 异步 Meshlet 流送、Virtual Texturing、云影' },
+  { src: '/images/metallic/06_shell_fur_vsm_lumen.jpg', title: 'Task/Mesh Shell-Fur', desc: '层间微视差、随机早剔除 V-Buffer、World VSM + Lumen' },
+  { src: '/images/metallic/07_openpbr_cloth_library.jpg', title: 'OpenPBR 织物材质展台', desc: '8 类织物 Fuzz、丝绒、蕾丝、金属丝织锦' },
+];
+
+export const frameTimes = [
+  { name: 'Ancient Rift Valley 4×4', ms: 6.36, detail: 'PCG 地形流送 + VSM + 动态体积云' },
+  { name: 'Sponza Lumen GI', ms: 9.2, detail: 'Visibility Buffer + Lumen 风格 GI + VSM' },
+  { name: 'Groom Hair Library', ms: 9.62, detail: '23,040 根发丝 / 253K 线段' },
+  { name: 'OpenPBR PT + DLSS-RR', ms: 10.26, detail: 'ABeautifulGame 路径追踪 + DLSS-RR' },
+  { name: 'Groom Strands + DLAA', ms: 11.45, detail: '15K Groom 16.8M PPLL + SkinSSS + DLSS-DLAA' },
+  { name: 'Shell-Fur + Lumen', ms: 12.86, detail: 'Task/Mesh Shell-Fur + World VSM + Lumen GI' },
+  { name: 'Cloth Library', ms: 15.29, detail: 'OpenPBR 8 类物理织物' },
+  { name: 'Flagship: Groom + Lumen', ms: 16.34, detail: 'Lumen 双向 GI + SkinSSS + 16.8M PPLL + DLSS-DLAA' },
+  { name: 'LSS Path Tracing', ms: 44.71, detail: '动态硬件 LSS BLAS Refit + 6-Bounce PT + DLSS-RR' },
+];
+
+![Metallic showcase](/images/metallic/hero_banner.jpg)
+
+## 渲染展示
+
+所有截图都是在 RTX 5070 Ti 上以 1920×1080 原生分辨率，从仓库内置样例离线捕获的，可以用对应命令在本地复现。
+
+<Gallery items={shots} />
+
+## 性能
+
+<FrameTimeChart
+  client:visible
+  title="内置样例 GPU 帧时"
+  caption="RTX 5070 Ti · 1920×1080"
+  data={frameTimes}
+/>
+
+## 架构
+
+| 领域 | 核心能力 |
+| :--- | :--- |
+| RenderGraph | `.metallic_graph.json` 声明式图资产、Pass 反射、子图裁剪、自动同步屏障、Bindless 资源绑定、Slang 热重载 |
+| RHI | Vulkan 1.4：Dynamic Rendering、Synchronization2、BDA、Descriptor Heap、Shader Object、DGC、异步计算 / 传输队列 |
+| GPU-Driven | 离线 Meshlet / LOD / Cluster 烘焙与运行时分页驻留、两阶段 HZB 剔除、Visibility Buffer、动态 CLAS / PTLAS |
+| GI 与阴影 | Lumen 风格 GI（Surface Cache / Distance Fields / Radiance Cache）、Virtual Shadow Maps、物理大气与体积云 |
+| 毛发与 SSS | Task + Mesh + PPLL 发丝、Dual-Scattering、XPBD 发丝模拟、硬件 LSS 光追、Separable Burley SkinSSS |
+| 路径追踪 | OpenPBR、SHaRC、RTXDI / ReSTIR DI、NRD、DLSS SR / RR |
+| 工具 | SDL3 + ImGui 编辑器、Material Graph、RenderGraph 编辑器、Tracy / Nsight 集成 |

@@ -1,0 +1,29 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ProjectCard from '../../components/ProjectCard.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import { getProjects } from '../../lib/content';
+
+const projects = await getProjects();
+---
+
+<BaseLayout title="Projects">
+  <main class="mx-auto max-w-6xl px-5 pt-10 md:px-8">
+    <h1 class="text-3xl font-bold">Projects</h1>
+    <p class="mt-2 text-muted">渲染引擎与渲染管线：从 API 层到画面。</p>
+    <div class="mt-8 grid gap-4 md:grid-cols-2">
+      {
+        projects.map((p) => (
+          <ProjectCard
+            title={p.data.title}
+            subtitle={p.data.summary}
+            cover={p.data.cover}
+            tags={p.data.tags}
+            href={`/projects/${p.id}/`}
+          />
+        ))
+      }
+    </div>
+    <SiteFooter />
+  </main>
+</BaseLayout>

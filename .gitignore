@@ -1,12 +1,13 @@
 # Dependencies
 node_modules/
 
-# VitePress build output
-packages/core/.vitepress/dist/
-packages/core/.vitepress/cache/
+# Astro
+dist/
+.astro/
 
 # Logs
 *.log
+npm-debug.log*
 
 # OS files
 .DS_Store
@@ -20,4 +21,4 @@ Thumbs.db
 
 # Environment files
 .env
-.env.local
+.env.*

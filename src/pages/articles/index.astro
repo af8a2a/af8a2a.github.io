@@ -1,0 +1,17 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ArticleList from '../../components/ArticleList.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import { getArticles } from '../../lib/content';
+
+const articles = await getArticles();
+---
+
+<BaseLayout title="Articles">
+  <main class="mx-auto max-w-6xl px-5 pt-10 md:px-8">
+    <h1 class="text-3xl font-bold">Technical Articles</h1>
+    <p class="mt-2 mb-8 text-muted">渲染技术拆解、交互式演示与性能分析。</p>
+    <ArticleList articles={articles} />
+    <SiteFooter />
+  </main>
+</BaseLayout>

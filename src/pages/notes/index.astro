@@ -1,0 +1,31 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import { getNotes } from '../../lib/content';
+import { url } from '../../lib/url';
+
+const notes = await getNotes();
+// Notes are link lists: count list items so the index shows how much is in each topic.
+const counts = new Map(notes.map((n) => [n.id, (n.body?.match(/^\s*[-*] /gm) ?? []).length]));
+---
+
+<BaseLayout title="Research" description="按主题整理的图形学阅读笔记与参考资料。">
+  <main class="mx-auto max-w-6xl px-5 pt-10 md:px-8">
+    <h1 class="text-3xl font-bold">Research Notes</h1>
+    <p class="mt-2 mb-8 text-muted">按主题整理的图形学阅读笔记与参考资料。</p>
+    <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+      {
+        notes.map((n) => (
+          <a
+            href={url(`/notes/${n.id}/`)}
+            class="flex items-center justify-between rounded-[10px] bg-card px-4 py-3 transition hover:ring-1 hover:ring-accent"
+          >
+            <span class="font-medium">{n.data.title}</span>
+            {counts.get(n.id) ? <span class="font-mono text-xs text-faint">{counts.get(n.id)}</span> : null}
+          </a>
+        ))
+      }
+    </div>
+    <SiteFooter />
+  </main>
+</BaseLayout>
