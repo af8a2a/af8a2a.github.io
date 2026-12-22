@@ -1,17 +1,49 @@
 ---
 title: VividRP
 subtitle: Custom Scriptable Render Pipeline
-summary: 面向 Unity 6 的实验性 SRP，以可视化、数据驱动的 RenderGraph 为核心，探索延迟渲染、GPU Driven、Bindless、Ray Tracing、参考路径追踪、体积雾、虚拟纹理与时域超分。
+summary: 面向 Unity 6 的实验性 SRP，以可视化、数据驱动的 RenderGraph 为核心，探索延迟渲染、GPU Driven、Bindless、Ray Tracing、参考路径追踪、物理海洋渲染、体积雾、虚拟纹理与时域超分。
+cover: /images/vividrp/ocean_main.jpg
 repo: https://github.com/af8a2a/Custom_URP
-tags: [Unity 6, SRP, RenderGraph, DX12 / DXR, GPU Driven]
+tags: [Unity 6, SRP, RenderGraph, DX12 / DXR, Ocean Rendering]
 order: 2
 ---
 
-{/* TODO: 加一张代表性截图（1920×1080 的 jpg/webp），放到 public/images/vividrp/，并在上面的 frontmatter 里加 cover */}
+import Gallery from '../../components/Gallery.astro';
 
-环境：Unity `6000.7` · Windows · DirectX 12 / DXR
+export const shots = [
+  {
+    src: '/images/vividrp/ocean_beach_backwash.jpg',
+    title: '浅滩回流与水下焦散',
+    desc: 'POI · Beach Backwash — OpaqueColorPyramid 浅水折射、Beer–Lambert 吸收、无分支 Voronoi 焦散与沙滩湿润过渡',
+  },
+  {
+    src: '/images/vividrp/ocean_reef_runup.jpg',
+    title: '礁石多孔湿润与水膜径流',
+    desc: 'POI · Reef Runup — 12.5 cm 岩石水膜 RK2 半拉格朗日平流、多孔变暗与 3D 泡沫径流',
+  },
+  {
+    src: '/images/vividrp/ocean_wet_sand_glint.jpg',
+    title: '湿沙高光与海岸蕾丝泡沫',
+    desc: 'POI · Wet Sand Glint — 双叶各向异性 LEADR 太阳闪光、沙滩湿润度历史与多层级侵蚀白沫',
+  },
+  {
+    src: '/images/vividrp/ocean_foam_sand_level.jpg',
+    title: '近景三维泡沫与充气水幕',
+    desc: 'POI · Foam at Sand Level — 60 Hz Async Compute 海岸泡沫、AC3 Multi-Ramp 1D LUT 与水下蓝绿气泡带',
+  },
+];
+
+![VividRP Ocean Caribbean Island Demo](/images/vividrp/ocean_main.jpg)
+
+环境：Unity `6000.7 / 7000.0` · Windows · DirectX 12 / DXR
 
 > 可以在 [Frame Debugger](/frame-debugger/ocean-caribbean-island/) 里逐 Pass 查看 `OceanCaribbeanIslandDemo` 的整帧渲染，或阅读配套的[海洋渲染整帧拆解](/articles/vividrp/ocean-rendering-breakdown/)。
+
+## 渲染展示
+
+> 以下截图直接捕获自 `OceanCaribbeanIslandDemo` 场景的主相机与 4 个近岸特写机位（Direct3D 12，原生 `1920×1080` 导出）。
+
+<Gallery items={shots} />
 
 ## 核心工作流
 
@@ -27,8 +59,9 @@ order: 2
 | 领域 | 主要内容 |
 | --- | --- |
 | 基础渲染 | 预深度、GBuffer、延迟光照、Motion Vector、HZB、Color Pyramid |
-| 阴影与光照 | CSM / PCSS、簇状光照、方向光 DXR 阴影与 SIGMA 降噪、大气散射 |
-| 后处理 | 自动曝光、Bloom（含 FFT 卷积）、XeGTAO / CACAO、SSR + REBLUR、局部曝光 |
+| 海洋与水体 | 多级联 Stockham FFT + LEADR、2D 浅水方程、JFA 海岸场、岩石水膜径流、浅水折射与焦散、60 Hz Async Compute 海岸泡沫 |
+| 阴影与光照 | VSM / CSM / PCSS、簇状光照、方向光 DXR 阴影与 SIGMA 降噪、物理天空与大气散射 |
+| 后处理 | 自动曝光、Bloom（含 FFT 卷积）、XeGTAO / CACAO、SSR + REBLUR、双边网格局部曝光 |
 | 抗锯齿与超分 | CMAA2、TAA、TSR、FSR3、DLSS SR / RR |
 | GPU Driven | Meshlet、Visibility Buffer、Bindless、地形分块 Meshlet 烘焙与多级 LOD |
 | 参考路径追踪 | OpenPBR 多反弹 DXR、MIS / NEE、NRD REBLUR 与 OIDN 降噪、SER 加速 |
