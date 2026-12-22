@@ -3,31 +3,234 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import { site } from '../data/site';
 import { url } from '../lib/url';
+
+const stack = [
+  {
+    group: 'Graphics APIs & Shaders',
+    items: [
+      'Vulkan 1.4 (Shader Object / Descriptor Heap / BDA / DGC / HWRT & LSS)',
+      'DirectX 12 / DXR / NVAPI SER',
+      'WebGPU (WGSL) & WebGL2 (GLSL)',
+      'Slang · HLSL · SPIR-V 1.6 · DXC',
+    ],
+  },
+  {
+    group: 'Rendering Architecture',
+    items: [
+      '声明式数据驱动 RenderGraph（自动裁剪 / 屏障同步 / 跨帧历史）',
+      'GPU-Driven Visibility Buffer · Meshlet 异步分页流送 · Virtual Texturing',
+      'Lumen 风格实时 GI（Surface Cache / GDF / Radiance Cache）· VSM',
+      'OpenPBR 路径追踪 · RTXDI / ReSTIR DI · SHaRC · 实时毛发 PPLL & SkinSSS',
+    ],
+  },
+  {
+    group: 'Simulation, Upscaling & Denoising',
+    items: [
+      '多级联 Stockham FFT 海洋 · 2D 变波速浅水方程 · JFA 岸线场与岩石水膜径流',
+      'GPU XPBD 发丝 / 布料动力学 · 形态耦合碰撞 · DQS 蒙皮与稀疏形变',
+      'NVIDIA Streamline（DLSS-SR / DLAA / DLSS-RR / Reflex）· FSR3 · TSR',
+      'NRD（REBLUR / SIGMA）· OIDN · XeGTAO / CACAO · 双边网格局部曝光',
+    ],
+  },
+  {
+    group: 'Languages, Diagnostics & Tooling',
+    items: [
+      'C++23 · C#（Unity SRP / Roslyn Source Generators）· TypeScript / React / Astro',
+      'Nsight Graphics / Aftermath · Windows PIX · RenderDoc · Tracy',
+      '自研逐 Pass WebGL2 Frame Debugger 抓帧管线与确定性回归录像系统',
+      'CMake / Ninja · GitHub Actions CI · Python 自动化验收工具链',
+    ],
+  },
+];
+
+const featuredWork = [
+  {
+    title: 'VividRP 海洋渲染整帧拆解',
+    meta: 'Interactive Article · 4 Embedded Frame Debuggers',
+    href: '/articles/vividrp/ocean-rendering-breakdown/',
+  },
+  {
+    title: 'Web Frame Debugger · Ocean Demo',
+    meta: '47 Passes · 2560×1440 DX12 Real Capture',
+    href: '/frame-debugger/ocean-caribbean-island/',
+  },
+  {
+    title: 'Metallic 16.8M PPLL + SkinSSS vs LSS PT',
+    meta: 'Interactive Article · A/B Sliders & Benchmarks',
+    href: '/articles/metallic/groom-ppll-vs-lss-pathtracing/',
+  },
+  {
+    title: '浏览器里的实时 PBR（WebGPU）',
+    meta: 'Live WGSL Shader + WebGL2 Fallback',
+    href: '/articles/lab/webgpu-pbr-playground/',
+  },
+];
 ---
 
-<BaseLayout title="About">
+<BaseLayout title="About & Résumé" description="图形学与实时渲染工程师作品集简介：Metallic（C++23 / Vulkan 1.4）与 VividRP（Unity / DX12）工程架构与核心技术栈。">
   <main class="mx-auto max-w-6xl px-5 pt-10 md:px-8">
-    <div class="prose prose-invert max-w-3xl prose-lab">
-      <h1>About</h1>
-      <!-- TODO: 一两句自我介绍：方向、经历、目前在做什么 -->
-      <p>专注实时渲染与引擎开发。</p>
+    <!-- Hero / Profile -->
+    <section class="rounded-[10px] bg-panel p-6 sm:p-8">
+      <p class="text-xs font-medium tracking-[0.06em] text-accent uppercase">Real-Time Graphics &amp; Engine Development</p>
+      <h1 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">About &amp; Résumé</h1>
+      <p class="mt-4 max-w-3xl leading-relaxed text-[#c9d2de]">
+        专注实时渲染架构、现代底层图形 API（Vulkan 1.4 / DirectX 12）与端到端渲染系统研发。围绕个人开源渲染框架{" "}
+        <a href={url('/projects/metallic/')} class="text-accent hover:underline">Metallic</a>{" "}与 Unity 实验性渲染管线{" "}
+        <a href={url('/projects/vividrp/')} class="text-accent hover:underline">VividRP</a>，持续实践数据驱动 RenderGraph、GPU-Driven
+        管线、实时全局光照、路径追踪参考以及物理海洋与角色毛发/皮肤渲染，并配套建设了可复现的离线抓帧与自动化回归工具链。
+      </p>
+      <div class="mt-6 flex flex-wrap gap-3 text-sm">
+        <a
+          href={site.github}
+          target="_blank"
+          rel="noreferrer"
+          class="rounded-md bg-accent/15 px-3.5 py-2 font-medium text-accent transition hover:bg-accent/25"
+        >
+          GitHub · af8a2a ↗
+        </a>
+        <a href={url('/projects/')} class="rounded-md border border-line px-3.5 py-2 text-ink transition hover:border-accent">
+          Projects
+        </a>
+        <a href={url('/frame-debugger/ocean-caribbean-island/')} class="rounded-md border border-line px-3.5 py-2 text-ink transition hover:border-accent">
+          Web Frame Debugger
+        </a>
+        <!-- 放入 public/resume.pdf 后取消注释即可提供简历下载：
+        <a href={url('/resume.pdf')} target="_blank" rel="noreferrer" class="rounded-md border border-line px-3.5 py-2 text-ink transition hover:border-accent">
+          Download Résumé (PDF) ↗
+        </a>
+        -->
+      </div>
+    </section>
 
-      <h2>Projects</h2>
-      <ul>
-        <li><a href={url('/projects/metallic/')}>Metallic</a>：C++23 / Slang / Vulkan 1.4 渲染框架</li>
-        <li><a href={url('/projects/vividrp/')}>VividRP</a>：Unity 6 数据驱动渲染管线</li>
+    <!-- Flagship Engineering Work -->
+    <section class="mt-10">
+      <h2 class="mb-4 text-2xl font-semibold">Core Engineering Projects</h2>
+      <div class="grid gap-4 lg:grid-cols-2">
+        <article class="rounded-[10px] border border-line bg-card/70 p-6">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 class="text-xl font-bold">
+              <a href={url('/projects/metallic/')} class="hover:text-accent">Metallic</a>
+            </h3>
+            <span class="font-mono text-xs text-accent">C++23 · Slang · Vulkan 1.4</span>
+          </div>
+          <p class="mt-1 text-sm text-muted">现代实时渲染与离线路径追踪统一实验框架（MIT）</p>
+          <ul class="mt-4 space-y-2 text-sm leading-relaxed text-[#c9d2de]">
+            <li>
+              <strong class="text-ink">现代 Vulkan 1.4 RHI 与 RenderGraph：</strong>基于{" "}
+              <code class="font-mono text-xs text-[#e8d3b5]">VK_EXT_descriptor_heap</code> /{" "}
+              <code class="font-mono text-xs text-[#e8d3b5]">VK_EXT_shader_object</code> / DGC 构建声明式图资产，支持自动同步屏障与 Slang 后台热重载。
+            </li>
+            <li>
+              <strong class="text-ink">GPU-Driven 与实时 GI：</strong>离线 Meshlet 分页流送 + 4×4 km PCG 地形与体积云（RTX 5070 Ti 1080p{" "}
+              <code class="font-mono text-xs text-[#e8d3b5]">6.36 ms</code>）；Lumen 风格实时 GI + VSM（Sponza{" "}
+              <code class="font-mono text-xs text-[#e8d3b5]">9.20 ms</code>）。
+            </li>
+            <li>
+              <strong class="text-ink">实时毛发 / 皮肤与硬件 LSS 对齐：</strong>16 字节 128 分片 16.8M PPLL + 4 层 DOM + Separable Burley SkinSSS + DLSS-DLAA
+              Post-Fringe（<code class="font-mono text-xs text-[#e8d3b5]">16.34 ms / 61 fps</code>，相对 64 spp 硬件 LSS 参考达{" "}
+              <code class="font-mono text-xs text-[#e8d3b5]">23.04 dB</code> PSNR），并与动态 LSS 6-Bounce 路径追踪共享同一纤维材质契约。
+            </li>
+            <li>
+              <strong class="text-ink">实时角色物理：</strong>GPU DQS 蒙皮、单 Pass 稀疏形变、13 组形态耦合 XPBD 布料碰撞与 3BA 软体阻尼弹簧。
+            </li>
+          </ul>
+          <div class="mt-5 flex gap-4 text-sm">
+            <a href={url('/projects/metallic/')} class="text-accent hover:underline">项目详情 →</a>
+            <a href="https://github.com/af8a2a/metallic" target="_blank" rel="noreferrer" class="text-muted hover:text-ink">GitHub ↗</a>
+          </div>
+        </article>
+
+        <article class="rounded-[10px] border border-line bg-card/70 p-6">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 class="text-xl font-bold">
+              <a href={url('/projects/vividrp/')} class="hover:text-accent">VividRP</a>
+            </h3>
+            <span class="font-mono text-xs text-accent">Unity 6/7 · C# · HLSL · DX12 / DXR</span>
+          </div>
+          <p class="mt-1 text-sm text-muted">可视化数据驱动 Scriptable Render Pipeline</p>
+          <ul class="mt-4 space-y-2 text-sm leading-relaxed text-[#c9d2de]">
+            <li>
+              <strong class="text-ink">数据驱动 RenderGraph 工作流：</strong>基于{" "}
+              <code class="font-mono text-xs text-[#e8d3b5]">com.unity.graphtoolkit</code>{" "}与 Roslyn Source Generator 自动生成 Pass 节点、编译图资产、执行 Pass Culling 与相机历史资源桥接。
+            </li>
+            <li>
+              <strong class="text-ink">物理海洋与近岸渲染：</strong>Async Compute 多级联 Stockham FFT + LEADR、2D 变波速浅水方程、JFA 海岸场、12.5 cm
+              岩石水膜径流与 60 Hz 海岸泡沫，核心 <code class="font-mono text-xs text-[#e8d3b5]">ForwardRefractionPass</code> 在 2560×1440 DX12 下耗时{" "}
+              <code class="font-mono text-xs text-[#e8d3b5]">1.93 ms</code>。
+            </li>
+            <li>
+              <strong class="text-ink">全链路高端渲染特性：</strong>VSM / DXR 方向光阴影、GPU-Driven Meshlet 与地形烘焙、Virtual Texture / SVT、OpenPBR
+              多反弹参考路径追踪（MIS/NEE、NVAPI SER、NRD/OIDN）与 Chiang 毛发路径追踪。
+            </li>
+            <li>
+              <strong class="text-ink">可观测性与回归工具：</strong>自研逐 Pass 帧捕获导出器对接本站点 WebGL2 Frame Debugger，以及确定性帧步进录像机与 PIX 自动化分析流程。
+            </li>
+          </ul>
+          <div class="mt-5 flex gap-4 text-sm">
+            <a href={url('/projects/vividrp/')} class="text-accent hover:underline">项目详情 →</a>
+            <a href="https://github.com/af8a2a/VividRP" target="_blank" rel="noreferrer" class="text-muted hover:text-ink">GitHub ↗</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Technical Stack -->
+    <section class="mt-10">
+      <h2 class="mb-4 text-2xl font-semibold">Technical Stack</h2>
+      <div class="grid gap-3 md:grid-cols-2">
+        {
+          stack.map((s) => (
+            <div class="rounded-[10px] border border-line bg-card/50 p-5">
+              <h3 class="text-sm font-semibold tracking-wide text-accent uppercase">{s.group}</h3>
+              <ul class="mt-3 space-y-1.5 text-sm text-[#c9d2de]">
+                {s.items.map((item) => (
+                  <li class="flex gap-2">
+                    <span class="text-faint">·</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <!-- Interactive Portfolio Highlights -->
+    <section class="mt-10">
+      <h2 class="mb-4 text-2xl font-semibold">Interactive Highlights</h2>
+      <div class="grid gap-3 sm:grid-cols-2">
+        {
+          featuredWork.map((w) => (
+            <a href={url(w.href)} class="block rounded-[10px] bg-card px-4 py-3.5 transition hover:ring-1 hover:ring-accent">
+              <div class="font-medium text-ink">{w.title}</div>
+              <div class="mt-1 font-mono text-xs text-faint">{w.meta}</div>
+            </a>
+          ))
+        }
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section id="contact" class="mt-10 rounded-[10px] border border-line bg-card/40 p-6">
+      <h2 class="text-xl font-semibold">Contact</h2>
+      <p class="mt-2 text-sm text-muted">欢迎围绕实时渲染架构、引擎研发、图形学技术交流或合作机会联系我。</p>
+      <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <li>
+          <span class="text-faint">GitHub：</span>
+          <a href={site.github} target="_blank" rel="noreferrer" class="text-accent hover:underline">
+            {site.github.replace('https://', '')}
+          </a>
+        </li>
+        <!-- 需要公开邮箱或微信/LinkedIn 时直接在此补充：
+        <li>
+          <span class="text-faint">Email：</span>
+          <a href="mailto:you@example.com" class="text-accent hover:underline">you@example.com</a>
+        </li>
+        -->
       </ul>
+    </section>
 
-      <h2>Résumé</h2>
-      <!-- TODO: 把 PDF 放到 public/resume.pdf，然后在这里加下载链接 -->
-      <p>简历稍后提供。</p>
-
-      <h2 id="contact">Contact</h2>
-      <ul>
-        <li>GitHub：<a href={site.github} target="_blank" rel="noreferrer">{site.github.replace('https://', '')}</a></li>
-        <!-- <li>Email：<a href="mailto:you@example.com">you@example.com</a></li> -->
-      </ul>
-    </div>
     <SiteFooter />
   </main>
 </BaseLayout>
