@@ -113,16 +113,17 @@ function flipRows(data: Float32Array, width: number, height: number) {
   }
 }
 
-/** Small LRU cache of decoded snapshots keyed by URL. */
+/** Small LRU cache of decoded snapshots keyed by URL + decode parameters. */
 export class TextureCache {
   private map = new Map<string, Promise<DecodedTexture>>();
   constructor(private capacity = 16) {}
 
   get(url: string, snap: Snapshot): Promise<DecodedTexture> {
-    const hit = this.map.get(url);
+    const key = `${url}|${snap.encoding}|${snap.channels ?? 4}|${snap.topDown ?? true}|${snap.scale?.join(',') ?? ''}|${snap.bias?.join(',') ?? ''}`;
+    const hit = this.map.get(key);
     if (hit) {
-      this.map.delete(url);
-      this.map.set(url, hit);
+      this.map.delete(key);
+      this.map.set(key, hit);
       return hit;
     }
     const promise = fetch(url)
@@ -131,8 +132,8 @@ export class TextureCache {
         return r.arrayBuffer();
       })
       .then((buf) => decodeSnapshot(buf, snap));
-    promise.catch(() => this.map.delete(url));
-    this.map.set(url, promise);
+    promise.catch(() => this.map.delete(key));
+    this.map.set(key, promise);
     while (this.map.size > this.capacity) this.map.delete(this.map.keys().next().value!);
     return promise;
   }

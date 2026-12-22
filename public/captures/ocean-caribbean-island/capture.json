@@ -1,0 +1,4714 @@
+{
+  "format": "vivid-frame-capture",
+  "version": 1,
+  "title": "Ocean Caribbean Island · Main Camera",
+  "description": "VividRP OceanCaribbeanIslandDemo, full frame captured per pass.",
+  "capturedAt": "2026-12-22T21:54:20.731+08:00",
+  "source": {
+    "pipeline": "VividRP",
+    "pipelineVersion": "0.1.0",
+    "unityVersion": "7000.0.0a22",
+    "graphicsApi": "Direct3D12",
+    "graph": "ToonCharacterRenderGraph",
+    "scene": "OceanCaribbeanIslandDemo",
+    "camera": "Main Camera",
+    "width": 2560,
+    "height": 1440
+  },
+  "resources": [
+    {
+      "id": "tex0",
+      "name": "ColorGradingTexture",
+      "kind": "texture",
+      "width": 32,
+      "height": 32,
+      "depth": 32,
+      "dimension": "Tex3D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex1",
+      "name": "PreDepth",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "D32_SFloat_S8_UInt",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "list0",
+      "name": "RenderList",
+      "kind": "renderList"
+    },
+    {
+      "id": "tex2",
+      "name": "Global SDF Near",
+      "kind": "texture",
+      "width": 144,
+      "height": 144,
+      "depth": 144,
+      "dimension": "Tex3D",
+      "format": "R16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex3",
+      "name": "Global SDF Middle",
+      "kind": "texture",
+      "width": 144,
+      "height": 144,
+      "depth": 144,
+      "dimension": "Tex3D",
+      "format": "R16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex4",
+      "name": "Global SDF Far",
+      "kind": "texture",
+      "width": 144,
+      "height": 144,
+      "depth": 144,
+      "dimension": "Tex3D",
+      "format": "R16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex5",
+      "name": "Global SDF Coarse Mip",
+      "kind": "texture",
+      "width": 32,
+      "height": 32,
+      "depth": 96,
+      "dimension": "Tex3D",
+      "format": "R16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex6",
+      "name": "Global SDF Coarse Mip Scratch",
+      "kind": "texture",
+      "width": 32,
+      "height": 32,
+      "depth": 32,
+      "dimension": "Tex3D",
+      "format": "R16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "buf0",
+      "name": "Global SDF Page Table",
+      "kind": "buffer",
+      "count": 12288,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf1",
+      "name": "Global SDF Thin Shell Bricks",
+      "kind": "buffer",
+      "count": 462,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "tex7",
+      "name": "BackfaceData",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex8",
+      "name": "BackfaceDepth",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "D32_SFloat_S8_UInt",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "list1",
+      "name": "RenderList",
+      "kind": "renderList"
+    },
+    {
+      "id": "tex9",
+      "name": "ToonBangDepth",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "D32_SFloat_S8_UInt",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "list2",
+      "name": "RenderList",
+      "kind": "renderList"
+    },
+    {
+      "id": "tex10",
+      "name": "VisibilityBuffer",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R32G32_UInt",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex11",
+      "name": "VisibilityBufferAttributes0",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R8G8B8A8_UNorm",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": true
+    },
+    {
+      "id": "tex12",
+      "name": "VisibilityBufferAttributes1",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R8G8B8A8_UNorm",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": true
+    },
+    {
+      "id": "tex13",
+      "name": "VisibilityBufferBarycentrics",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R8G8B8A8_UNorm",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": true
+    },
+    {
+      "id": "tex14",
+      "name": "HZB",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R32_SFloat",
+      "mipCount": 12,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "buf2",
+      "name": "HZBGlobalAtomic",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 24,
+      "imported": true
+    },
+    {
+      "id": "tex15",
+      "name": "HZB",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R32_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "buf3",
+      "name": "DirectionalLights",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 64,
+      "imported": true
+    },
+    {
+      "id": "buf4",
+      "name": "PunctualLights",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 128,
+      "imported": true
+    },
+    {
+      "id": "buf5",
+      "name": "AreaLights",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 112,
+      "imported": true
+    },
+    {
+      "id": "buf6",
+      "name": "ReflectionProbes",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 240,
+      "imported": true
+    },
+    {
+      "id": "buf7",
+      "name": "DecalData",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 112,
+      "imported": true
+    },
+    {
+      "id": "buf8",
+      "name": "FiniteLightBounds",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 56,
+      "imported": true
+    },
+    {
+      "id": "buf9",
+      "name": "LightVolumeData",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 96,
+      "imported": true
+    },
+    {
+      "id": "buf10",
+      "name": "ScreenSpaceBounds",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 16,
+      "imported": false
+    },
+    {
+      "id": "buf11",
+      "name": "BigTileLightList",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 4,
+      "imported": true
+    },
+    {
+      "id": "buf12",
+      "name": "BigTileVolumetricLightList",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 4,
+      "imported": true
+    },
+    {
+      "id": "buf13",
+      "name": "LayeredOffset",
+      "kind": "buffer",
+      "count": 115200,
+      "stride": 8,
+      "imported": true
+    },
+    {
+      "id": "buf14",
+      "name": "LayeredLightList",
+      "kind": "buffer",
+      "count": 3686400,
+      "stride": 4,
+      "imported": true
+    },
+    {
+      "id": "buf15",
+      "name": "LayeredLightListCounter",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf16",
+      "name": "LogBaseBuffer",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 4,
+      "imported": true
+    },
+    {
+      "id": "tex16",
+      "name": "GBuffer0",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R8G8B8A8_UNorm",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex17",
+      "name": "GBuffer1",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "A2B10G10R10_UNormPack32",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex18",
+      "name": "GBuffer2",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R8G8B8A8_UNorm",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex19",
+      "name": "GBuffer3",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "B10G11R11_UFloatPack32",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex20",
+      "name": "GBuffer4",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "B10G11R11_UFloatPack32",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "list3",
+      "name": "RenderList",
+      "kind": "renderList"
+    },
+    {
+      "id": "tex21",
+      "name": "MotionVectors",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_UNorm",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "list4",
+      "name": "RenderList",
+      "kind": "renderList"
+    },
+    {
+      "id": "list5",
+      "name": "FallbackRenderList",
+      "kind": "renderList"
+    },
+    {
+      "id": "tex22",
+      "name": "LayerAux0",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R8G8B8A8_UNorm",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": true
+    },
+    {
+      "id": "tex23",
+      "name": "LayerAux1",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R8G8B8A8_UNorm",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": true
+    },
+    {
+      "id": "buf17",
+      "name": "DualSlabSidecarTileList",
+      "kind": "buffer",
+      "count": 57600,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf18",
+      "name": "DualSlabSidecarIndirectDrawArgs",
+      "kind": "buffer",
+      "count": 4,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "tex24",
+      "name": "HZB",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R32_SFloat",
+      "mipCount": 12,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "buf19",
+      "name": "HZBGlobalAtomic",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 24,
+      "imported": true
+    },
+    {
+      "id": "buf20",
+      "name": "HairVisAtlas",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "tex25",
+      "name": "CACAODeinterleavedDepths",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "depth": 4,
+      "dimension": "Tex2DArray",
+      "format": "R16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex26",
+      "name": "CACAODeinterleavedNormals",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "depth": 4,
+      "dimension": "Tex2DArray",
+      "format": "R8G8B8A8_SNorm",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex27",
+      "name": "CACAOSSAOPing",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "depth": 4,
+      "dimension": "Tex2DArray",
+      "format": "R8G8_UNorm",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex28",
+      "name": "CACAOSSAOPong",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "depth": 4,
+      "dimension": "Tex2DArray",
+      "format": "R8G8_UNorm",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex29",
+      "name": "CACAOImportanceMap",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R8_UNorm",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex30",
+      "name": "CACAOImportanceMapPong",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R8_UNorm",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex31",
+      "name": "CACAOLoadCounter",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R32_UInt",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex32",
+      "name": "GTAOTexture",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R8_UNorm",
+      "msaaSamples": 1,
+      "imported": true
+    },
+    {
+      "id": "tex33",
+      "name": "GTAOWorkingAOTerm",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R8_UInt",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex34",
+      "name": "GTAOWorkingAOTermPong",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R8_UInt",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex35",
+      "name": "GTAOWorkingEdges",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R8_UNorm",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "buf21",
+      "name": "MaterialTileFeatureFlags",
+      "kind": "buffer",
+      "count": 57600,
+      "stride": 4,
+      "imported": true
+    },
+    {
+      "id": "buf22",
+      "name": "MaterialFeatureTileList",
+      "kind": "buffer",
+      "count": 230400,
+      "stride": 4,
+      "imported": true
+    },
+    {
+      "id": "buf23",
+      "name": "MaterialFeatureIndirectArgs",
+      "kind": "buffer",
+      "count": 16,
+      "stride": 4,
+      "imported": true
+    },
+    {
+      "id": "tex36",
+      "name": "World Probe Update Work",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R32_UInt",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex37",
+      "name": "Realtime Diffuse GI",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex38",
+      "name": "SDF Diffuse Probe Hit Lighting",
+      "kind": "texture",
+      "width": 160,
+      "height": 135,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex39",
+      "name": "Diffuse GI Trace Sources",
+      "kind": "texture",
+      "width": 160,
+      "height": 135,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex40",
+      "name": "Screen Probe Spatial Radiance Scratch",
+      "kind": "texture",
+      "width": 1280,
+      "height": 1080,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex41",
+      "name": "Screen Probe Temporal Radiance",
+      "kind": "texture",
+      "width": 1280,
+      "height": 1080,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex42",
+      "name": "Screen Probe Temporal Anchor",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex43",
+      "name": "Screen Probe Reconstructed Anchor",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex44",
+      "name": "Screen Probe Hit Motion",
+      "kind": "texture",
+      "width": 160,
+      "height": 135,
+      "dimension": "Tex2D",
+      "format": "R16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex45",
+      "name": "Resolved Screen Probe Hit Motion",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R8G8_UNorm",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex46",
+      "name": "Screen Probe Directional Guide",
+      "kind": "texture",
+      "width": 1280,
+      "height": 1080,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex47",
+      "name": "Screen Probe Directional Rays",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex48",
+      "name": "SDF Diffuse Pixel Geometry Dummy",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R32_UInt",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex49",
+      "name": "SDF Diffuse Pixel Depth Dummy",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R32_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex50",
+      "name": "SDF Diffuse Pixel Normal Dummy",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R8G8_UNorm",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex51",
+      "name": "Short Range Bent Normal Samples",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex52",
+      "name": "Short Range AO Furthest HZB",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex53",
+      "name": "Lumen Short Range Bent Normal",
+      "kind": "texture",
+      "width": 1280,
+      "height": 720,
+      "dimension": "Tex2D",
+      "format": "R32_UInt",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex54",
+      "name": "SDF Diffuse Raw Resolved",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "B10G11R11_UFloatPack32",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex55",
+      "name": "SDF Diffuse Raw Rough Specular",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "B10G11R11_UFloatPack32",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex56",
+      "name": "Diffuse GI Atrous Lighting",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex57",
+      "name": "Diffuse GI Atrous Variance A",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex58",
+      "name": "Diffuse GI Atrous Variance B",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex59",
+      "name": "Spatial ReSTIR Reservoirs",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R32G32B32A32_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex60",
+      "name": "ReSTIR Resolve Variance",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex61",
+      "name": "SDF Diffuse Ray Diagnostics",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R32G32B32A32_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex62",
+      "name": "SDF Diffuse First Hit Diagnostics",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R32G32B32A32_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex63",
+      "name": "Screen Probe Adaptive Placement",
+      "kind": "texture",
+      "width": 160,
+      "height": 451,
+      "dimension": "Tex2D",
+      "format": "R32_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex64",
+      "name": "Screen Probe Filtered Lighting",
+      "kind": "texture",
+      "width": 1120,
+      "height": 135,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex65",
+      "name": "Screen Probe Hit Samples",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R32_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex66",
+      "name": "Diffuse GI Screen Rays",
+      "kind": "texture",
+      "width": 1280,
+      "height": 1080,
+      "dimension": "Tex2D",
+      "format": "R32G32_UInt",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex67",
+      "name": "Screen Rays Compact Dummy",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R32G32_UInt",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex68",
+      "name": "Surface Cache Bounce Lighting",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "buf24",
+      "name": "World Probe Dispatch Arguments",
+      "kind": "buffer",
+      "count": 3,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf25",
+      "name": "Compact Probe Receivers",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 80,
+      "imported": false
+    },
+    {
+      "id": "buf26",
+      "name": "Compact Probe Contributions",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 24,
+      "imported": false
+    },
+    {
+      "id": "buf27",
+      "name": "Compact Mesh SDF Rays",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf28",
+      "name": "Compact Mesh SDF Results",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 48,
+      "imported": false
+    },
+    {
+      "id": "buf29",
+      "name": "Compact Global SDF Rays",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf30",
+      "name": "Compact Global SDF Results",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 24,
+      "imported": false
+    },
+    {
+      "id": "buf31",
+      "name": "Compact Retry Rays",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf32",
+      "name": "Compact Trace Counts",
+      "kind": "buffer",
+      "count": 5,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf33",
+      "name": "Compact Mesh Dispatch Arguments",
+      "kind": "buffer",
+      "count": 3,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf34",
+      "name": "Compact Mesh Hit Dispatch Arguments",
+      "kind": "buffer",
+      "count": 3,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf35",
+      "name": "Compact Global Dispatch Arguments",
+      "kind": "buffer",
+      "count": 3,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf36",
+      "name": "Compact Retry Mesh Dispatch Arguments",
+      "kind": "buffer",
+      "count": 3,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf37",
+      "name": "Compact Retry Global Dispatch Arguments",
+      "kind": "buffer",
+      "count": 3,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf38",
+      "name": "Radiosity Feedback Probes",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 32,
+      "imported": false
+    },
+    {
+      "id": "buf39",
+      "name": "Radiosity Feedback Rays",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 32,
+      "imported": false
+    },
+    {
+      "id": "buf40",
+      "name": "Radiosity Feedback Radiance",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 12,
+      "imported": false
+    },
+    {
+      "id": "buf41",
+      "name": "Active Screen Probe List",
+      "kind": "buffer",
+      "count": 21600,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf42",
+      "name": "Active Screen Probe Dispatch Arguments",
+      "kind": "buffer",
+      "count": 4,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "buf43",
+      "name": "VSMPageTable",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 4,
+      "imported": true
+    },
+    {
+      "id": "tex69",
+      "name": "CSMShadowAtlas",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "depth": 4,
+      "dimension": "Tex2DArray",
+      "format": "D16_UNorm",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex70",
+      "name": "SkyIBLCubemap",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Cube",
+      "format": "R8G8B8A8_UNorm",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "buf44",
+      "name": "HairShadingSync",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 4,
+      "imported": false
+    },
+    {
+      "id": "tex71",
+      "name": "DirectionalShadowTexture",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex72",
+      "name": "CSMShadowFilterTexture",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex73",
+      "name": "ScreenSpaceReflectionOutput",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": true
+    },
+    {
+      "id": "tex74",
+      "name": "Color",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex75",
+      "name": "DeferredLightingDebug",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex76",
+      "name": "SubsurfaceDiffuse",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex77",
+      "name": "SkyIBLCubemap",
+      "kind": "texture",
+      "width": 128,
+      "height": 128,
+      "dimension": "Cube",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 8,
+      "msaaSamples": 1,
+      "imported": true
+    },
+    {
+      "id": "tex78",
+      "name": "CausticsLightBackfaceDepth",
+      "kind": "texture",
+      "width": 1024,
+      "height": 1024,
+      "dimension": "Tex2D",
+      "format": "R32_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex79",
+      "name": "CausticsLightTransmittance",
+      "kind": "texture",
+      "width": 1024,
+      "height": 1024,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex80",
+      "name": "CausticsLightFocus",
+      "kind": "texture",
+      "width": 1024,
+      "height": 1024,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex81",
+      "name": "CausticsLightDepthBuffer",
+      "kind": "texture",
+      "width": 1024,
+      "height": 1024,
+      "dimension": "Tex2D",
+      "format": "D32_SFloat_S8_UInt",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "list6",
+      "name": "BackfaceRenderList0",
+      "kind": "renderList"
+    },
+    {
+      "id": "list7",
+      "name": "FrontfaceRenderList0",
+      "kind": "renderList"
+    },
+    {
+      "id": "list8",
+      "name": "BackfaceRenderList1",
+      "kind": "renderList"
+    },
+    {
+      "id": "list9",
+      "name": "FrontfaceRenderList1",
+      "kind": "renderList"
+    },
+    {
+      "id": "tex82",
+      "name": "SkyIBLCubemap",
+      "kind": "texture",
+      "width": 128,
+      "height": 128,
+      "dimension": "Cube",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 8,
+      "msaaSamples": 1,
+      "imported": true
+    },
+    {
+      "id": "list10",
+      "name": "RenderList",
+      "kind": "renderList"
+    },
+    {
+      "id": "tex83",
+      "name": "MotionVectors",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_UNorm",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "list11",
+      "name": "RenderList",
+      "kind": "renderList"
+    },
+    {
+      "id": "list12",
+      "name": "RenderList",
+      "kind": "renderList"
+    },
+    {
+      "id": "tex84",
+      "name": "OpaqueColorPyramid",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 12,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex85",
+      "name": "OpaqueDepth",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R32_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex86",
+      "name": "SkyIBLCubemap",
+      "kind": "texture",
+      "width": 128,
+      "height": 128,
+      "dimension": "Cube",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 8,
+      "msaaSamples": 1,
+      "imported": true
+    },
+    {
+      "id": "list13",
+      "name": "RenderList",
+      "kind": "renderList"
+    },
+    {
+      "id": "list14",
+      "name": "RenderList",
+      "kind": "renderList"
+    },
+    {
+      "id": "tex87",
+      "name": "SkyViewLUT",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex88",
+      "name": "CSMShadowAtlas",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "depth": 4,
+      "dimension": "Tex2DArray",
+      "format": "D16_UNorm",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex89",
+      "name": "SkyTexture",
+      "kind": "texture",
+      "width": 128,
+      "height": 128,
+      "dimension": "Cube",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 8,
+      "msaaSamples": 1,
+      "imported": true
+    },
+    {
+      "id": "tex90",
+      "name": "VBufferLighting",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "depth": 1,
+      "dimension": "Tex3D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex91",
+      "name": "OutputColor",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex92",
+      "name": "LinearDepth",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R32_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex93",
+      "name": "OutputColor",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex94",
+      "name": "LocalExposureOutput",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex95",
+      "name": "LocalExposureBilateralGrid",
+      "kind": "texture",
+      "width": 40,
+      "height": 23,
+      "depth": 32,
+      "dimension": "Tex3D",
+      "format": "R32G32_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex96",
+      "name": "LocalExposureLogLuminance",
+      "kind": "texture",
+      "width": 80,
+      "height": 45,
+      "dimension": "Tex2D",
+      "format": "R32_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex97",
+      "name": "LocalExposureBlurTemp",
+      "kind": "texture",
+      "width": 80,
+      "height": 45,
+      "dimension": "Tex2D",
+      "format": "R32_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex98",
+      "name": "LocalExposureBlurredLogLuminance",
+      "kind": "texture",
+      "width": 80,
+      "height": 45,
+      "dimension": "Tex2D",
+      "format": "R32_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex99",
+      "name": "BloomTexture",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex100",
+      "name": "ScreenSpaceLensFlareBloomMipTexture",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex101",
+      "name": "ColorPyramidHistoryCurrent",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 12,
+      "msaaSamples": 1,
+      "imported": true
+    },
+    {
+      "id": "buf45",
+      "name": "ColorPyramidGlobalAtomic",
+      "kind": "buffer",
+      "count": 1,
+      "stride": 24,
+      "imported": true
+    },
+    {
+      "id": "tex102",
+      "name": "ScreenSpaceLensFlareResult",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex103",
+      "name": "ScreenSpaceLensFlareStreakTmp",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex104",
+      "name": "ScreenSpaceLensFlareStreakTmp2",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex105",
+      "name": "DepthOfFieldCoC",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex106",
+      "name": "DepthOfFieldTileMinMaxPing",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex107",
+      "name": "DepthOfFieldTileMinMaxPong",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex108",
+      "name": "DepthOfFieldScaledSource",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex109",
+      "name": "DepthOfFieldScaledBlur",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex110",
+      "name": "LocalExposureOutput",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex111",
+      "name": "AntialiasingOutput",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex112",
+      "name": "UberPostOutput",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex113",
+      "name": "UberPostOutput",
+      "kind": "texture",
+      "width": 2560,
+      "height": 1440,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "mipCount": 1,
+      "msaaSamples": 1,
+      "imported": false
+    },
+    {
+      "id": "tex114",
+      "name": "Decoded Motion UV",
+      "kind": "texture",
+      "width": 1,
+      "height": 1,
+      "dimension": "Tex2D",
+      "format": "R16G16_SFloat",
+      "msaaSamples": 1,
+      "imported": false
+    }
+  ],
+  "passes": [
+    {
+      "index": 0,
+      "name": "ColorGradingPass",
+      "type": "unsafe",
+      "group": "Core/PostProcessing/ColorGrading",
+      "active": true,
+      "gpuMs": 0.0025,
+      "reads": [],
+      "writes": [
+        "tex0"
+      ],
+      "snapshots": [],
+      "passType": "ColorGradingPass",
+      "notes": "'ColorGradingTexture' is Tex3D; only 2D textures are snapshotted."
+    },
+    {
+      "index": 1,
+      "name": "PreDepthPass",
+      "type": "raster",
+      "group": "Core",
+      "active": true,
+      "gpuMs": 0.1089,
+      "reads": [
+        "tex1",
+        "list0"
+      ],
+      "writes": [
+        "tex1"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex1",
+          "image": "textures/001_PreDepthPass__PreDepth.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0.019460343,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.019460343,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "PreDepthPass",
+      "notes": "'PreDepth' snapshot contains depth only (stencil not captured). 'PreDepth' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 2,
+      "name": "GlobalSdfClipmapPass",
+      "type": "compute",
+      "group": "Core/GlobalIllumination",
+      "active": true,
+      "reads": [
+        "tex2",
+        "tex3",
+        "tex4",
+        "tex5",
+        "tex6",
+        "buf0"
+      ],
+      "writes": [
+        "tex2",
+        "tex3",
+        "tex4",
+        "tex5",
+        "tex6",
+        "buf1"
+      ],
+      "snapshots": [],
+      "passType": "GlobalSdfClipmapPass",
+      "notes": "1 pass-local transient resource not snapshotted. 'Global SDF Near' is Tex3D; only 2D textures are snapshotted. 'Global SDF Middle' is Tex3D; only 2D textures are snapshotted. 'Global SDF Far' is Tex3D; only 2D textures are snapshotted. 'Global SDF Coarse Mip' is Tex3D; only 2D textures are snapshotted."
+    },
+    {
+      "index": 3,
+      "name": "TransparentBackfacePass",
+      "type": "raster",
+      "group": "Core/Refraction",
+      "active": true,
+      "reads": [
+        "list1"
+      ],
+      "writes": [
+        "tex7",
+        "tex8"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex7",
+          "image": "textures/003_TransparentBackfacePass__BackfaceData.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "passType": "TransparentBackfacePass",
+      "notes": "1 pass-local transient resource not snapshotted. 'BackfaceData' snapshot is point-sampled from 2560x1440 to 1280x720. 'BackfaceData' alpha is not stored (RGBE)."
+    },
+    {
+      "index": 4,
+      "name": "ToonBangDepthPass",
+      "type": "graph",
+      "group": "Core/Toon",
+      "active": true,
+      "reads": [
+        "list2"
+      ],
+      "writes": [
+        "tex9"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex9",
+          "image": "textures/003_TransparentBackfacePass__BackfaceData.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "ToonBangDepthPass",
+      "notes": "Records nested render graph passes; GPU time is not attributed to this node. 'ToonBangDepth' snapshot contains depth only (stencil not captured). 'ToonBangDepth' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 5,
+      "name": "VisibilityBufferPass",
+      "type": "unsafe",
+      "group": "Core/GPUDriven",
+      "active": true,
+      "gpuMs": 0.0003,
+      "reads": [
+        "tex10",
+        "tex11",
+        "tex12",
+        "tex13",
+        "tex1"
+      ],
+      "writes": [
+        "tex10",
+        "tex11",
+        "tex12",
+        "tex13",
+        "tex1"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex10",
+          "image": "textures/003_TransparentBackfacePass__BackfaceData.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 2,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "resource": "tex11",
+          "image": "textures/005_VisibilityBufferPass__VisibilityBufferAttributes0.png",
+          "width": 1,
+          "height": 1,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "resource": "tex12",
+          "image": "textures/005_VisibilityBufferPass__VisibilityBufferAttributes0.png",
+          "width": 1,
+          "height": 1,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "resource": "tex13",
+          "image": "textures/005_VisibilityBufferPass__VisibilityBufferAttributes0.png",
+          "width": 1,
+          "height": 1,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "resource": "tex1",
+          "image": "textures/001_PreDepthPass__PreDepth.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0.019460343,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.019460343,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "VisibilityBufferPass",
+      "notes": "'VisibilityBuffer' snapshot is point-sampled from 2560x1440 to 1280x720. 'PreDepth' snapshot contains depth only (stencil not captured). 'PreDepth' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 6,
+      "name": "HZBGeneratePass",
+      "type": "compute",
+      "group": "Core",
+      "active": true,
+      "gpuMs": 0.0459,
+      "reads": [
+        "tex1",
+        "buf2"
+      ],
+      "writes": [
+        "tex14",
+        "buf2"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex14",
+          "image": "textures/001_PreDepthPass__PreDepth.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0.019460343,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.019460343,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "HZBGeneratePass",
+      "notes": "'HZB' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 7,
+      "name": "LightGridPass",
+      "type": "compute",
+      "group": "Core/Lighting",
+      "active": true,
+      "gpuMs": 0.0171,
+      "reads": [
+        "tex1",
+        "tex15"
+      ],
+      "writes": [
+        "buf3",
+        "buf4",
+        "buf5",
+        "buf6",
+        "buf7",
+        "buf8",
+        "buf9",
+        "buf10",
+        "buf11",
+        "buf12",
+        "buf13",
+        "buf14",
+        "buf15",
+        "buf16"
+      ],
+      "snapshots": [],
+      "passType": "LightGridPass",
+      "notes": "2 pass-local transient resources not snapshotted."
+    },
+    {
+      "index": 8,
+      "name": "GBufferPass",
+      "type": "unsafe",
+      "group": "Core",
+      "active": true,
+      "gpuMs": 0.4526,
+      "reads": [
+        "tex1",
+        "buf7",
+        "buf13",
+        "buf14",
+        "buf16",
+        "list3"
+      ],
+      "writes": [
+        "tex16",
+        "tex17",
+        "tex18",
+        "tex19",
+        "tex20",
+        "tex1"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex16",
+          "image": "textures/008_GBufferPass__GBuffer0.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            1,
+            0.94873047,
+            0.84277344,
+            0.7763672
+          ]
+        },
+        {
+          "resource": "tex17",
+          "image": "textures/008_GBufferPass__GBuffer1.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            0.94970703,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            1,
+            1,
+            0.94970703,
+            1
+          ]
+        },
+        {
+          "resource": "tex18",
+          "image": "textures/008_GBufferPass__GBuffer2.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0.6152344,
+            0.6508789,
+            0.6508789,
+            1
+          ]
+        },
+        {
+          "resource": "tex19",
+          "image": "textures/003_TransparentBackfacePass__BackfaceData.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "resource": "tex20",
+          "image": "textures/003_TransparentBackfacePass__BackfaceData.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "resource": "tex1",
+          "image": "textures/001_PreDepthPass__PreDepth.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0.019460343,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.019460343,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "GBufferPass",
+      "notes": "'GBuffer0' snapshot is point-sampled from 2560x1440 to 1280x720. 'GBuffer1' snapshot is point-sampled from 2560x1440 to 1280x720. 'GBuffer2' snapshot is point-sampled from 2560x1440 to 1280x720. 'GBuffer3' snapshot is point-sampled from 2560x1440 to 1280x720. 'GBuffer4' snapshot is point-sampled from 2560x1440 to 1280x720. 'PreDepth' snapshot contains depth only (stencil not captured). 'PreDepth' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 9,
+      "name": "ClusteredDecalGridPass",
+      "type": "compute",
+      "group": "Core/Decal",
+      "active": true,
+      "reads": [
+        "tex1"
+      ],
+      "writes": [],
+      "snapshots": [],
+      "passType": "ClusteredDecalGridPass"
+    },
+    {
+      "index": 10,
+      "name": "MotionVectorPass",
+      "type": "raster",
+      "group": "Core",
+      "active": true,
+      "gpuMs": 0.1423,
+      "reads": [
+        "tex1",
+        "list4",
+        "list5"
+      ],
+      "writes": [
+        "tex1",
+        "tex21"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex1",
+          "image": "textures/001_PreDepthPass__PreDepth.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0.019460343,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.019460343,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "resource": "tex21",
+          "image": "textures/010_MotionVectorPass__MotionVectors.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0.008041501,
+            0.012817591,
+            0.71017015,
+            1
+          ],
+          "bias": [
+            0.4958114,
+            0.49367514,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0.4958114,
+            0.49367514,
+            0,
+            0
+          ],
+          "max": [
+            0.5038529,
+            0.50649273,
+            0.71017015,
+            1
+          ]
+        }
+      ],
+      "passType": "MotionVectorPass",
+      "notes": "'PreDepth' snapshot contains depth only (stencil not captured). 'PreDepth' snapshot is point-sampled from 2560x1440 to 1280x720. 'MotionVectors' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 11,
+      "name": "VisibilityBufferGBufferResolvePass",
+      "type": "unsafe",
+      "group": "Core/GPUDriven",
+      "active": true,
+      "gpuMs": 0.002,
+      "reads": [
+        "tex10",
+        "tex11",
+        "tex12",
+        "tex13",
+        "tex16",
+        "tex17",
+        "tex18",
+        "tex19",
+        "tex20",
+        "tex22",
+        "tex23",
+        "buf17",
+        "buf18"
+      ],
+      "writes": [
+        "tex16",
+        "tex17",
+        "tex18",
+        "tex19",
+        "tex20",
+        "tex22",
+        "tex23",
+        "buf17",
+        "buf18"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex16",
+          "image": "textures/008_GBufferPass__GBuffer0.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            1,
+            0.94873047,
+            0.84277344,
+            0.7763672
+          ]
+        },
+        {
+          "resource": "tex17",
+          "image": "textures/008_GBufferPass__GBuffer1.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            0.94970703,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            1,
+            1,
+            0.94970703,
+            1
+          ]
+        },
+        {
+          "resource": "tex18",
+          "image": "textures/008_GBufferPass__GBuffer2.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0.6152344,
+            0.6508789,
+            0.6508789,
+            1
+          ]
+        },
+        {
+          "resource": "tex19",
+          "image": "textures/003_TransparentBackfacePass__BackfaceData.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "resource": "tex20",
+          "image": "textures/003_TransparentBackfacePass__BackfaceData.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "resource": "tex22",
+          "image": "textures/005_VisibilityBufferPass__VisibilityBufferAttributes0.png",
+          "width": 1,
+          "height": 1,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "resource": "tex23",
+          "image": "textures/005_VisibilityBufferPass__VisibilityBufferAttributes0.png",
+          "width": 1,
+          "height": 1,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "passType": "VisibilityBufferGBufferResolvePass",
+      "notes": "2 pass-local transient resources not snapshotted. 'GBuffer0' snapshot is point-sampled from 2560x1440 to 1280x720. 'GBuffer1' snapshot is point-sampled from 2560x1440 to 1280x720. 'GBuffer2' snapshot is point-sampled from 2560x1440 to 1280x720. 'GBuffer3' snapshot is point-sampled from 2560x1440 to 1280x720. 'GBuffer4' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 12,
+      "name": "HZBGeneratePass",
+      "type": "compute",
+      "group": "Core",
+      "active": true,
+      "gpuMs": 0.0467,
+      "reads": [
+        "tex1",
+        "buf19"
+      ],
+      "writes": [
+        "tex24",
+        "buf19"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex24",
+          "image": "textures/001_PreDepthPass__PreDepth.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0.019460343,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.019460343,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "HZBGeneratePass",
+      "notes": "'HZB' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 13,
+      "name": "ClusteredDecalResolvePass",
+      "type": "unsafe",
+      "group": "Core/Decal",
+      "active": true,
+      "reads": [
+        "tex1",
+        "tex16",
+        "tex17",
+        "tex18",
+        "tex19"
+      ],
+      "writes": [
+        "tex16",
+        "tex17",
+        "tex18",
+        "tex19"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex16",
+          "image": "textures/008_GBufferPass__GBuffer0.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            1,
+            0.94873047,
+            0.84277344,
+            0.7763672
+          ]
+        },
+        {
+          "resource": "tex17",
+          "image": "textures/008_GBufferPass__GBuffer1.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            0.94970703,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            1,
+            1,
+            0.94970703,
+            1
+          ]
+        },
+        {
+          "resource": "tex18",
+          "image": "textures/008_GBufferPass__GBuffer2.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0.6152344,
+            0.6508789,
+            0.6508789,
+            1
+          ]
+        },
+        {
+          "resource": "tex19",
+          "image": "textures/003_TransparentBackfacePass__BackfaceData.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "ClusteredDecalResolvePass",
+      "notes": "'GBuffer0' snapshot is point-sampled from 2560x1440 to 1280x720. 'GBuffer1' snapshot is point-sampled from 2560x1440 to 1280x720. 'GBuffer2' snapshot is point-sampled from 2560x1440 to 1280x720. 'GBuffer3' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 14,
+      "name": "StrandHairVisibilityPass",
+      "type": "compute",
+      "group": "Core/Hair",
+      "active": false,
+      "reads": [
+        "tex1",
+        "tex24"
+      ],
+      "writes": [
+        "buf20"
+      ],
+      "snapshots": [],
+      "passType": "StrandHairVisibilityPass"
+    },
+    {
+      "index": 15,
+      "name": "GTAOPass",
+      "type": "compute",
+      "group": "Archived/GTAO",
+      "active": false,
+      "reads": [
+        "tex25",
+        "tex26",
+        "tex27",
+        "tex28",
+        "tex29",
+        "tex30",
+        "tex31",
+        "tex14",
+        "tex17",
+        "tex33",
+        "tex34",
+        "tex35"
+      ],
+      "writes": [
+        "tex25",
+        "tex26",
+        "tex27",
+        "tex28",
+        "tex29",
+        "tex30",
+        "tex31",
+        "tex32",
+        "tex33",
+        "tex34",
+        "tex35"
+      ],
+      "snapshots": [],
+      "passType": "GTAOPass"
+    },
+    {
+      "index": 16,
+      "name": "MaterialClassificationPass",
+      "type": "compute",
+      "group": "Core",
+      "active": true,
+      "gpuMs": 0.0376,
+      "reads": [
+        "tex16",
+        "tex17",
+        "tex1"
+      ],
+      "writes": [
+        "buf21",
+        "buf22",
+        "buf23"
+      ],
+      "snapshots": [],
+      "passType": "MaterialClassificationPass"
+    },
+    {
+      "index": 17,
+      "name": "LumenIndirectDiffusePass",
+      "type": "graph",
+      "group": "Core/GlobalIllumination",
+      "active": true,
+      "reads": [
+        "tex36",
+        "tex1",
+        "tex16",
+        "tex17",
+        "tex20",
+        "tex22",
+        "tex23",
+        "tex24",
+        "tex21",
+        "tex2",
+        "tex37",
+        "tex40",
+        "tex41",
+        "tex42",
+        "tex43",
+        "tex44",
+        "tex45",
+        "tex46",
+        "tex47",
+        "tex51",
+        "tex52",
+        "tex53",
+        "tex54",
+        "tex55",
+        "tex56",
+        "tex57",
+        "tex58",
+        "tex59",
+        "tex60",
+        "tex63",
+        "tex64",
+        "tex65",
+        "tex66",
+        "tex67",
+        "tex68",
+        "buf24",
+        "buf25",
+        "buf26",
+        "buf27",
+        "buf28",
+        "buf29",
+        "buf30",
+        "buf31",
+        "buf32",
+        "buf33",
+        "buf34",
+        "buf35",
+        "buf36",
+        "buf37",
+        "buf38",
+        "buf39",
+        "buf40",
+        "buf41",
+        "buf42"
+      ],
+      "writes": [
+        "tex36",
+        "tex37",
+        "tex38",
+        "tex39",
+        "tex40",
+        "tex41",
+        "tex42",
+        "tex43",
+        "tex44",
+        "tex45",
+        "tex46",
+        "tex47",
+        "tex48",
+        "tex49",
+        "tex50",
+        "tex51",
+        "tex52",
+        "tex53",
+        "tex54",
+        "tex55",
+        "tex56",
+        "tex57",
+        "tex58",
+        "tex59",
+        "tex60",
+        "tex61",
+        "tex62",
+        "tex63",
+        "tex64",
+        "tex65",
+        "tex66",
+        "tex67",
+        "tex68",
+        "buf24",
+        "buf25",
+        "buf26",
+        "buf27",
+        "buf28",
+        "buf29",
+        "buf30",
+        "buf31",
+        "buf32",
+        "buf33",
+        "buf34",
+        "buf35",
+        "buf36",
+        "buf37",
+        "buf38",
+        "buf39",
+        "buf40",
+        "buf41",
+        "buf42"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex37",
+          "image": "textures/005_VisibilityBufferPass__VisibilityBufferAttributes0.png",
+          "width": 1,
+          "height": 1,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "resource": "tex38",
+          "image": "textures/017_LumenIndirectDiffusePass__SDF-Diffuse-Probe-Hit-Lighting.png",
+          "width": 160,
+          "height": 135,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "resource": "tex39",
+          "image": "textures/017_LumenIndirectDiffusePass__SDF-Diffuse-Probe-Hit-Lighting.png",
+          "width": 160,
+          "height": 135,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "resource": "tex66",
+          "image": "textures/017_LumenIndirectDiffusePass__Diffuse-GI-Screen-Rays.png",
+          "width": 1280,
+          "height": 1080,
+          "encoding": "linear",
+          "scale": [
+            2.1548324E+09,
+            1.0947133E+09,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 2,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            2.1548324E+09,
+            1.0947133E+09,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "LumenIndirectDiffusePass",
+      "notes": "48 pass-local transient resources not snapshotted. Records nested render graph passes; GPU time is not attributed to this node. 'Realtime Diffuse GI' alpha is not stored (RGBE). 'SDF Diffuse Probe Hit Lighting' alpha is not stored (RGBE). 'Diffuse GI Trace Sources' alpha is not stored (RGBE)."
+    },
+    {
+      "index": 18,
+      "name": "VSMShadowPass",
+      "type": "unsafe",
+      "group": "SubSystem/VirtualShadowMap/RenderPass",
+      "active": true,
+      "gpuMs": 1.1053,
+      "reads": [
+        "tex1",
+        "tex17",
+        "buf43"
+      ],
+      "writes": [
+        "buf43"
+      ],
+      "snapshots": [],
+      "passType": "VSMShadowPass"
+    },
+    {
+      "index": 19,
+      "name": "CSMShadowPass",
+      "type": "unsafe",
+      "group": "Core",
+      "active": true,
+      "reads": [
+        "buf43"
+      ],
+      "writes": [
+        "tex69"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex69",
+          "image": "textures/005_VisibilityBufferPass__VisibilityBufferAttributes0.png",
+          "width": 1,
+          "height": 1,
+          "encoding": "linear",
+          "scale": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "CSMShadowPass",
+      "notes": "'CSMShadowAtlas' snapshot shows slice 0 of 4."
+    },
+    {
+      "index": 20,
+      "name": "StrandHairShadingPass",
+      "type": "compute",
+      "group": "Core/Hair",
+      "active": false,
+      "reads": [
+        "tex69",
+        "tex70",
+        "buf20",
+        "buf3",
+        "buf4",
+        "buf5",
+        "buf6",
+        "buf13",
+        "buf14",
+        "buf16"
+      ],
+      "writes": [
+        "buf44"
+      ],
+      "snapshots": [],
+      "passType": "StrandHairShadingPass"
+    },
+    {
+      "index": 21,
+      "name": "ScreenSpaceShadowPass",
+      "type": "compute",
+      "group": "Core",
+      "active": true,
+      "gpuMs": 0.5255,
+      "reads": [
+        "tex1",
+        "tex17",
+        "tex69",
+        "tex72"
+      ],
+      "writes": [
+        "tex71",
+        "tex72"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex71",
+          "image": "textures/021_ScreenSpaceShadowPass__DirectionalShadowTexture.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            1,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "ScreenSpaceShadowPass",
+      "notes": "1 pass-local transient resource not snapshotted. 'DirectionalShadowTexture' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 22,
+      "name": "DeferredLightingPass",
+      "type": "graph",
+      "group": "Core",
+      "active": true,
+      "reads": [
+        "tex16",
+        "tex17",
+        "tex18",
+        "tex19",
+        "tex20",
+        "tex37",
+        "tex22",
+        "tex23",
+        "tex1",
+        "tex71",
+        "tex32",
+        "tex73",
+        "tex77",
+        "buf21",
+        "buf22",
+        "buf23",
+        "buf3",
+        "buf4",
+        "buf5",
+        "buf6",
+        "buf13",
+        "buf14",
+        "buf16"
+      ],
+      "writes": [
+        "tex74",
+        "tex75",
+        "tex76"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex74",
+          "image": "textures/022_DeferredLightingPass__Color.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            1.770258E-05,
+            1.5854836E-05,
+            1.3709068E-06,
+            1
+          ],
+          "max": [
+            2.0058594,
+            2.2480469,
+            3.1972656,
+            1
+          ]
+        },
+        {
+          "resource": "tex75",
+          "image": "textures/022_DeferredLightingPass__DeferredLightingDebug.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0.5761719,
+            0.7988281,
+            1.203125,
+            0
+          ]
+        },
+        {
+          "resource": "tex76",
+          "image": "textures/003_TransparentBackfacePass__BackfaceData.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "passType": "DeferredLightingPass",
+      "notes": "Records nested render graph passes; GPU time is not attributed to this node. 'Color' snapshot is point-sampled from 2560x1440 to 1280x720. 'DeferredLightingDebug' snapshot is point-sampled from 2560x1440 to 1280x720. 'SubsurfaceDiffuse' snapshot is point-sampled from 2560x1440 to 1280x720. 'DeferredLightingDebug' alpha is not stored (RGBE). 'SubsurfaceDiffuse' alpha is not stored (RGBE)."
+    },
+    {
+      "index": 23,
+      "name": "SubsurfaceScatteringPass",
+      "type": "compute",
+      "group": "Core",
+      "active": true,
+      "gpuMs": 0.0448,
+      "reads": [
+        "tex74",
+        "tex76"
+      ],
+      "writes": [
+        "tex74"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex74",
+          "image": "textures/022_DeferredLightingPass__Color.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            1.770258E-05,
+            1.5854836E-05,
+            1.3709068E-06,
+            1
+          ],
+          "max": [
+            2.0058594,
+            2.2480469,
+            3.1972656,
+            1
+          ]
+        }
+      ],
+      "passType": "SubsurfaceScatteringPass",
+      "notes": "'Color' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 24,
+      "name": "TransmissiveCausticsPass",
+      "type": "unsafe",
+      "group": "Core/Refraction",
+      "active": true,
+      "gpuMs": 0.0357,
+      "reads": [
+        "tex74",
+        "tex1",
+        "tex16",
+        "tex17",
+        "tex78",
+        "tex79",
+        "tex80",
+        "list6",
+        "list7",
+        "list8",
+        "list9"
+      ],
+      "writes": [
+        "tex74",
+        "tex78",
+        "tex79",
+        "tex80",
+        "tex81"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex74",
+          "image": "textures/022_DeferredLightingPass__Color.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            1.770258E-05,
+            1.5854836E-05,
+            1.3709068E-06,
+            1
+          ],
+          "max": [
+            2.0058594,
+            2.2480469,
+            3.1972656,
+            1
+          ]
+        }
+      ],
+      "passType": "TransmissiveCausticsPass",
+      "notes": "4 pass-local transient resources not snapshotted. 'Color' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 25,
+      "name": "ToonCharacterForwardPass",
+      "type": "graph",
+      "group": "Core/Toon",
+      "active": true,
+      "reads": [
+        "tex74",
+        "tex1",
+        "tex71",
+        "tex32",
+        "tex37",
+        "tex82",
+        "buf3",
+        "buf4",
+        "buf5",
+        "buf6",
+        "buf13",
+        "buf14",
+        "buf16",
+        "list10"
+      ],
+      "writes": [
+        "tex74",
+        "tex1"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex74",
+          "image": "textures/022_DeferredLightingPass__Color.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            1.770258E-05,
+            1.5854836E-05,
+            1.3709068E-06,
+            1
+          ],
+          "max": [
+            2.0058594,
+            2.2480469,
+            3.1972656,
+            1
+          ]
+        },
+        {
+          "resource": "tex1",
+          "image": "textures/001_PreDepthPass__PreDepth.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0.019460343,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.019460343,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "ToonCharacterForwardPass",
+      "notes": "Records nested render graph passes; GPU time is not attributed to this node. 'Color' snapshot is point-sampled from 2560x1440 to 1280x720. 'PreDepth' snapshot contains depth only (stencil not captured). 'PreDepth' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 26,
+      "name": "ToonOutlinePass",
+      "type": "unsafe",
+      "group": "Core/Toon",
+      "active": true,
+      "reads": [
+        "tex74",
+        "tex83",
+        "tex1",
+        "list11"
+      ],
+      "writes": [
+        "tex74",
+        "tex83",
+        "tex1"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex74",
+          "image": "textures/022_DeferredLightingPass__Color.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            1.770258E-05,
+            1.5854836E-05,
+            1.3709068E-06,
+            1
+          ],
+          "max": [
+            2.0058594,
+            2.2480469,
+            3.1972656,
+            1
+          ]
+        },
+        {
+          "resource": "tex83",
+          "image": "textures/005_VisibilityBufferPass__VisibilityBufferAttributes0.png",
+          "width": 1,
+          "height": 1,
+          "encoding": "linear",
+          "scale": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "resource": "tex1",
+          "image": "textures/001_PreDepthPass__PreDepth.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0.019460343,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.019460343,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "ToonOutlinePass",
+      "notes": "'Color' snapshot is point-sampled from 2560x1440 to 1280x720. 'PreDepth' snapshot contains depth only (stencil not captured). 'PreDepth' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 27,
+      "name": "ToonEyeOverlayPass",
+      "type": "unsafe",
+      "group": "Core/Toon",
+      "active": true,
+      "reads": [
+        "tex74",
+        "tex1",
+        "list12"
+      ],
+      "writes": [
+        "tex74",
+        "tex1"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex74",
+          "image": "textures/022_DeferredLightingPass__Color.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            1.770258E-05,
+            1.5854836E-05,
+            1.3709068E-06,
+            1
+          ],
+          "max": [
+            2.0058594,
+            2.2480469,
+            3.1972656,
+            1
+          ]
+        },
+        {
+          "resource": "tex1",
+          "image": "textures/001_PreDepthPass__PreDepth.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0.019460343,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.019460343,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "ToonEyeOverlayPass",
+      "notes": "'Color' snapshot is point-sampled from 2560x1440 to 1280x720. 'PreDepth' snapshot contains depth only (stencil not captured). 'PreDepth' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 28,
+      "name": "OpaqueColorPyramidPass",
+      "type": "compute",
+      "group": "Core/Refraction",
+      "active": true,
+      "gpuMs": 0.0973,
+      "reads": [
+        "tex74",
+        "tex1",
+        "tex84"
+      ],
+      "writes": [
+        "tex84",
+        "tex85"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex84",
+          "image": "textures/022_DeferredLightingPass__Color.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            1.770258E-05,
+            1.5854836E-05,
+            1.3709068E-06,
+            1
+          ],
+          "max": [
+            2.0058594,
+            2.2480469,
+            3.1972656,
+            1
+          ]
+        },
+        {
+          "resource": "tex85",
+          "image": "textures/001_PreDepthPass__PreDepth.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0.019460343,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.019460343,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "OpaqueColorPyramidPass",
+      "notes": "'OpaqueColorPyramid' snapshot is point-sampled from 2560x1440 to 1280x720. 'OpaqueDepth' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 29,
+      "name": "ForwardRefractionPass",
+      "type": "unsafe",
+      "group": "Core/Refraction",
+      "active": true,
+      "gpuMs": 1.931,
+      "reads": [
+        "tex74",
+        "tex1",
+        "tex84",
+        "tex85",
+        "tex17",
+        "tex7",
+        "tex71",
+        "tex86",
+        "buf3",
+        "buf4",
+        "buf5",
+        "buf6",
+        "buf13",
+        "buf14",
+        "buf16",
+        "list13"
+      ],
+      "writes": [
+        "tex74",
+        "tex1"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex74",
+          "image": "textures/029_ForwardRefractionPass__Color.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            1.770258E-05,
+            1.5854836E-05,
+            1.3709068E-06,
+            0
+          ],
+          "max": [
+            2.1425781,
+            2.3164062,
+            3.1972656,
+            1
+          ]
+        },
+        {
+          "resource": "tex1",
+          "image": "textures/029_ForwardRefractionPass__PreDepth.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0.019460343,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.019460343,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "ForwardRefractionPass",
+      "notes": "'Color' snapshot is point-sampled from 2560x1440 to 1280x720. 'PreDepth' snapshot contains depth only (stencil not captured). 'PreDepth' snapshot is point-sampled from 2560x1440 to 1280x720. 'Color' alpha is not stored (RGBE)."
+    },
+    {
+      "index": 30,
+      "name": "DrawTransparentPass",
+      "type": "raster",
+      "group": "Core",
+      "active": true,
+      "gpuMs": 0.0062,
+      "reads": [
+        "tex1",
+        "list14"
+      ],
+      "writes": [
+        "tex74",
+        "tex1"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex74",
+          "image": "textures/030_DrawTransparentPass__Color.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            1.770258E-05,
+            1.5854836E-05,
+            1.3709068E-06,
+            0
+          ],
+          "max": [
+            2.1425781,
+            2.3164062,
+            3.1972656,
+            1
+          ]
+        },
+        {
+          "resource": "tex1",
+          "image": "textures/030_DrawTransparentPass__PreDepth.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0.019460343,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.019460343,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "DrawObjectPass",
+      "notes": "'Color' snapshot is point-sampled from 2560x1440 to 1280x720. 'PreDepth' snapshot contains depth only (stencil not captured). 'PreDepth' snapshot is point-sampled from 2560x1440 to 1280x720. 'Color' alpha is not stored (RGBE)."
+    },
+    {
+      "index": 31,
+      "name": "SkyInjectionPass",
+      "type": "unsafe",
+      "group": "Core/Sky",
+      "active": true,
+      "gpuMs": 0.2542,
+      "reads": [
+        "tex74",
+        "tex1",
+        "tex87",
+        "tex71",
+        "tex88"
+      ],
+      "writes": [
+        "tex74",
+        "tex1"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex74",
+          "image": "textures/031_SkyInjectionPass__Color.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            1.770258E-05,
+            1.5854836E-05,
+            1.3709068E-06,
+            0
+          ],
+          "max": [
+            2.1425781,
+            2.3164062,
+            2.9042969,
+            1
+          ]
+        },
+        {
+          "resource": "tex1",
+          "image": "textures/030_DrawTransparentPass__PreDepth.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            0.019460343,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.019460343,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "SkyInjectionPass",
+      "notes": "'Color' snapshot is point-sampled from 2560x1440 to 1280x720. 'PreDepth' snapshot contains depth only (stencil not captured). 'PreDepth' snapshot is point-sampled from 2560x1440 to 1280x720. 'Color' alpha is not stored (RGBE)."
+    },
+    {
+      "index": 32,
+      "name": "AtmosphericScatteringPass",
+      "type": "raster",
+      "group": "Core/Sky",
+      "active": true,
+      "gpuMs": 0.0672,
+      "reads": [
+        "tex74",
+        "tex1",
+        "tex89",
+        "tex90"
+      ],
+      "writes": [
+        "tex91"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex91",
+          "image": "textures/032_AtmosphericScatteringPass__OutputColor.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0.0009417534,
+            0.001244545,
+            0.0014886856,
+            0
+          ],
+          "max": [
+            2.1386719,
+            2.3125,
+            2.7558594,
+            1
+          ]
+        }
+      ],
+      "passType": "AtmosphericScatteringPass",
+      "notes": "'OutputColor' snapshot is point-sampled from 2560x1440 to 1280x720. 'OutputColor' alpha is not stored (RGBE)."
+    },
+    {
+      "index": 33,
+      "name": "GenerateViewZPass",
+      "type": "compute",
+      "group": "Core",
+      "active": true,
+      "reads": [
+        "tex1"
+      ],
+      "writes": [
+        "tex92"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex92",
+          "image": "textures/033_GenerateViewZPass__LinearDepth.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "linear",
+          "scale": [
+            13992.296,
+            0,
+            0,
+            0
+          ],
+          "bias": [
+            7.7038245,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            7.7038245,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            14000,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "GenerateViewZPass",
+      "notes": "'LinearDepth' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 34,
+      "name": "StrandHairCompositionPass",
+      "type": "compute",
+      "group": "Core/Hair",
+      "active": false,
+      "reads": [
+        "tex91",
+        "buf20",
+        "buf44"
+      ],
+      "writes": [
+        "tex91"
+      ],
+      "snapshots": [],
+      "passType": "StrandHairCompositionPass"
+    },
+    {
+      "index": 35,
+      "name": "StopNaNPass",
+      "type": "raster",
+      "group": "Core/PostProcessing",
+      "active": false,
+      "reads": [
+        "tex91"
+      ],
+      "writes": [
+        "tex93"
+      ],
+      "snapshots": [],
+      "passType": "StopNaNPass"
+    },
+    {
+      "index": 36,
+      "name": "AutoExposurePass",
+      "type": "unsafe",
+      "group": "Core/PostProcessing/AutoExposure",
+      "active": true,
+      "reads": [
+        "tex93"
+      ],
+      "writes": [],
+      "snapshots": [],
+      "passType": "AutoExposurePass"
+    },
+    {
+      "index": 37,
+      "name": "LocalExposurePass",
+      "type": "unsafe",
+      "group": "Core/PostProcessing/LocalExposure",
+      "active": true,
+      "gpuMs": 0.0582,
+      "reads": [
+        "tex93",
+        "tex95",
+        "tex96",
+        "tex97",
+        "tex98"
+      ],
+      "writes": [
+        "tex94",
+        "tex95",
+        "tex96",
+        "tex97",
+        "tex98"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex94",
+          "image": "textures/037_LocalExposurePass__LocalExposureOutput.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0.0009417534,
+            0.001244545,
+            0.0014886856,
+            0
+          ],
+          "max": [
+            2.1386719,
+            2.3125,
+            2.7558594,
+            1
+          ]
+        }
+      ],
+      "passType": "LocalExposurePass",
+      "notes": "4 pass-local transient resources not snapshotted. 'LocalExposureOutput' snapshot is point-sampled from 2560x1440 to 1280x720. 'LocalExposureOutput' alpha is not stored (RGBE)."
+    },
+    {
+      "index": 38,
+      "name": "BloomPass",
+      "type": "unsafe",
+      "group": "Core/PostProcessing/Bloom",
+      "active": true,
+      "reads": [
+        "tex94"
+      ],
+      "writes": [
+        "tex99",
+        "tex100"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex99",
+          "image": "textures/005_VisibilityBufferPass__VisibilityBufferAttributes0.png",
+          "width": 1,
+          "height": 1,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "resource": "tex100",
+          "image": "textures/005_VisibilityBufferPass__VisibilityBufferAttributes0.png",
+          "width": 1,
+          "height": 1,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "passType": "BloomPass",
+      "notes": "'BloomTexture' alpha is not stored (RGBE). 'ScreenSpaceLensFlareBloomMipTexture' alpha is not stored (RGBE)."
+    },
+    {
+      "index": 39,
+      "name": "DataDrivenLensFlarePass",
+      "type": "unsafe",
+      "group": "Core/PostProcessing/LensFlare",
+      "active": true,
+      "gpuMs": 0.0003,
+      "reads": [
+        "tex94",
+        "tex1"
+      ],
+      "writes": [
+        "tex94"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex94",
+          "image": "textures/037_LocalExposurePass__LocalExposureOutput.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0.0009417534,
+            0.001244545,
+            0.0014886856,
+            0
+          ],
+          "max": [
+            2.1386719,
+            2.3125,
+            2.7558594,
+            1
+          ]
+        }
+      ],
+      "passType": "DataDrivenLensFlarePass",
+      "notes": "'LocalExposureOutput' snapshot is point-sampled from 2560x1440 to 1280x720. 'LocalExposureOutput' alpha is not stored (RGBE)."
+    },
+    {
+      "index": 40,
+      "name": "ColorPyramidPass",
+      "type": "compute",
+      "group": "Core/PostProcessing/ColorPyramid",
+      "active": true,
+      "gpuMs": 0.0536,
+      "reads": [
+        "tex94",
+        "tex101",
+        "buf45"
+      ],
+      "writes": [
+        "tex101",
+        "buf45"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex101",
+          "image": "textures/037_LocalExposurePass__LocalExposureOutput.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0.0009417534,
+            0.001244545,
+            0.0014886856,
+            0
+          ],
+          "max": [
+            2.1386719,
+            2.3125,
+            2.7558594,
+            1
+          ]
+        }
+      ],
+      "passType": "ColorPyramidPass",
+      "notes": "'ColorPyramidHistoryCurrent' snapshot is point-sampled from 2560x1440 to 1280x720. 'ColorPyramidHistoryCurrent' alpha is not stored (RGBE)."
+    },
+    {
+      "index": 41,
+      "name": "ScreenSpaceLensFlarePass",
+      "type": "unsafe",
+      "group": "Core/PostProcessing/LensFlare",
+      "active": false,
+      "reads": [
+        "tex99",
+        "tex100",
+        "tex102",
+        "tex103",
+        "tex104"
+      ],
+      "writes": [
+        "tex99",
+        "tex102",
+        "tex103",
+        "tex104"
+      ],
+      "snapshots": [],
+      "passType": "ScreenSpaceLensFlarePass"
+    },
+    {
+      "index": 42,
+      "name": "DepthOfFieldPass",
+      "type": "compute",
+      "group": "Core/PostProcessing/DepthOfField",
+      "active": false,
+      "reads": [
+        "tex94",
+        "tex92",
+        "tex21",
+        "tex105",
+        "tex106",
+        "tex107",
+        "tex108",
+        "tex109"
+      ],
+      "writes": [
+        "tex105",
+        "tex106",
+        "tex107",
+        "tex108",
+        "tex109",
+        "tex110"
+      ],
+      "snapshots": [],
+      "passType": "DepthOfFieldPass"
+    },
+    {
+      "index": 43,
+      "name": "AntialiasingPass",
+      "type": "graph",
+      "group": "Core",
+      "active": true,
+      "reads": [
+        "tex110",
+        "tex21",
+        "tex1"
+      ],
+      "writes": [
+        "tex111"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex111",
+          "image": "textures/043_AntialiasingPass__AntialiasingOutput.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0.0007195473,
+            0.0013637543,
+            0.00021541119,
+            1
+          ],
+          "max": [
+            1.8515625,
+            1.9208984,
+            2.75,
+            1
+          ]
+        }
+      ],
+      "passType": "AntialiasingPass",
+      "notes": "Records nested render graph passes; GPU time is not attributed to this node. 'AntialiasingOutput' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 44,
+      "name": "UberPostPass",
+      "type": "unsafe",
+      "group": "Core/PostProcessing",
+      "active": true,
+      "gpuMs": 0.0482,
+      "reads": [
+        "tex111",
+        "tex0",
+        "tex99"
+      ],
+      "writes": [
+        "tex112"
+      ],
+      "snapshots": [
+        {
+          "resource": "tex112",
+          "image": "textures/044_UberPostPass__UberPostOutput.png",
+          "width": 1280,
+          "height": 720,
+          "encoding": "rgbe",
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0,
+            0,
+            5.364418E-07,
+            1
+          ],
+          "max": [
+            0.91015625,
+            0.7973633,
+            0.86083984,
+            1
+          ]
+        }
+      ],
+      "passType": "UberPostPass",
+      "notes": "'UberPostOutput' snapshot is point-sampled from 2560x1440 to 1280x720."
+    },
+    {
+      "index": 45,
+      "name": "DLSSNeuralRenderingPass",
+      "type": "unsafe",
+      "group": "Core/PostProcessing/DLSS",
+      "active": false,
+      "reads": [
+        "tex112",
+        "tex1",
+        "tex21",
+        "tex114"
+      ],
+      "writes": [
+        "tex113",
+        "tex114"
+      ],
+      "snapshots": [],
+      "passType": "DLSSNeuralRenderingPass"
+    },
+    {
+      "index": 46,
+      "name": "FinalBlitPass",
+      "type": "unsafe",
+      "group": "Core/PostProcessing",
+      "active": true,
+      "gpuMs": 0.0179,
+      "reads": [
+        "tex113"
+      ],
+      "writes": [],
+      "snapshots": [],
+      "passType": "FinalBlitPass"
+    }
+  ]
+}

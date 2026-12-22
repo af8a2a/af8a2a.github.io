@@ -10,9 +10,9 @@ import FrameDebugger from '../../../components/react/frame-debugger/FrameDebugge
 
 Unity 自带的 Frame Debugger 在当前 Editor 版本上检查 Raster / Native RenderPass 会崩溃，也没法把结果分享给别人。所以我给 VividRP 写了一套自己的抓帧流程：在 RenderGraph 录制每个 Pass 之后插入回读，把它写出的纹理存成 PNG，再用下面这个网页组件查看。
 
-<FrameDebugger client:only="react" src="/captures/synthetic-demo/capture.json" height={620} fullPageHref="/frame-debugger/synthetic-demo/" />
+<FrameDebugger client:only="react" src="/captures/ocean-caribbean-island/capture.json" height={640} fullPageHref="/frame-debugger/ocean-caribbean-island/" />
 
-> 上面加载的是**合成示例数据**：图像由一个 CPU 光线追踪脚本生成，Pass 名称模仿延迟管线，耗时只是示意。用 VividRP 导出真实抓帧后，换成对应的 `capture.json` 即可。
+> 上面加载的是 VividRP 在 `OceanCaribbeanIslandDemo` 场景下的真实整帧捕获（Unity `7000.0.0a22` · Direct3D 12 · `2560×1440` · 47 个 Pass，快照降采样至 `1280×720`）。
 
 ## 怎么用
 

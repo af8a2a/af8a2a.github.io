@@ -93,6 +93,9 @@ export default function FrameDebugger({ src, height = 640, initialPass, fullPage
   }, [choice]);
 
   // Load / decode the shown texture; prefetch the next pass's first output.
+  const choiceKey = choice
+    ? `${choice.snapshot.image}|${choice.snapshot.encoding}|${choice.snapshot.channels ?? 4}|${choice.snapshot.scale?.join(',') ?? ''}|${choice.snapshot.bias?.join(',') ?? ''}`
+    : '';
   useEffect(() => {
     if (!choice || !capture) {
       setTexture(null);
@@ -112,7 +115,7 @@ export default function FrameDebugger({ src, height = 640, initialPass, fullPage
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [choice?.snapshot.image, capture]);
+  }, [choiceKey, capture]);
 
   // Auto range from the decoded data and active channels.
   useEffect(() => {

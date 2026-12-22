@@ -31,7 +31,15 @@ export default function PassDetails({ pass, resources, choice, viewable, onViewR
           {pass.asyncCompute && <Row k="Queue" v="Async compute" />}
           <Row k="GPU" v={pass.gpuMs !== undefined ? `${pass.gpuMs.toFixed(3)} ms` : '—'} />
         </dl>
-        {pass.notes && <p className="mt-2 text-muted">{pass.notes}</p>}
+        {pass.notes &&
+          (pass.notes.length > 240 ? (
+            <details className="mt-2 rounded border border-line/60 bg-bg/40 px-2.5 py-1.5 text-xs text-muted">
+              <summary className="cursor-pointer text-faint hover:text-ink">Notes ({pass.notes.length} chars)</summary>
+              <p className="mt-1.5 break-words">{pass.notes}</p>
+            </details>
+          ) : (
+            <p className="mt-2 text-xs leading-relaxed text-muted">{pass.notes}</p>
+          ))}
       </section>
 
       <ResourceList title="Writes" ids={pass.writes} resources={resources} viewable={viewable} active={res?.id} onView={onViewResource} />
