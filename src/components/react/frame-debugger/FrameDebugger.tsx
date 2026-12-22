@@ -13,13 +13,33 @@ interface Props {
   height?: number | string;
   /** Pass position to select first. Defaults to the last pass with a texture. */
   initialPass?: number;
+  /** Resource name or id to show first on `initialPass`, e.g. "Color" or "GBuffer1". */
+  initialResource?: string;
   /** Link to the full-page viewer, shown in the header when embedded. */
   fullPageHref?: string;
 }
 
 const CHANNELS = ['R', 'G', 'B', 'A'] as const;
 
-export default function FrameDebugger({ src, height = 640, initialPass, fullPageHref }: Props) {
+// Share fetched capture documents and decoded textures across embedded widgets on the same page.
+const capturePromises = new Map<string, Promise<FrameCapture>>();
+const sharedTextureCache = new TextureCache(32);
+
+function loadCapture(url: string): Promise<FrameCapture> {
+  const hit = capturePromises.get(url);
+  if (hit) return hit;
+  const p = fetch(url)
+    .then((r) => {
+      if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+      return r.json();
+    })
+    .then(validateCapture);
+  p.catch(() => capturePromises.delete(url));
+  capturePromises.set(url, p);
+  return p;
+}
+
+export default function FrameDebugger({ src, height = 640, initialPass, initialResource, fullPageHref }: Props) {
   const [capture, setCapture] = useState<FrameCapture | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pos, setPos] = useState(0);
@@ -36,29 +56,32 @@ export default function FrameDebugger({ src, height = 640, initialPass, fullPage
     rangeMax: 1,
   });
 
-  const cache = useMemo(() => new TextureCache(24), []);
+  const cache = sharedTextureCache;
   const baseUrl = useMemo(() => (typeof window === 'undefined' ? src : new URL(src, window.location.href).href), [src]);
 
-  // Load capture.json
+  // Load capture.json (shared across embedded instances)
   useEffect(() => {
     let cancelled = false;
-    fetch(baseUrl)
-      .then((r) => {
-        if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-        return r.json();
-      })
-      .then((json) => {
+    loadCapture(baseUrl)
+      .then((c) => {
         if (cancelled) return;
-        const c = validateCapture(json);
         setCapture(c);
         const lastWithTexture = c.passes.map((p) => p.snapshots.length > 0).lastIndexOf(true);
-        setPos(Math.min(c.passes.length - 1, Math.max(0, initialPass ?? lastWithTexture)));
+        const startPos = Math.min(c.passes.length - 1, Math.max(0, initialPass ?? lastWithTexture));
+        setPos(startPos);
+        if (initialResource) {
+          const resMap = new Map<string, CaptureResource>(c.resources.map((r) => [r.id, r]));
+          const match = textureChoices(c, startPos, resMap).find(
+            (ch) => ch.snapshot.resource === initialResource || ch.resource?.name === initialResource,
+          );
+          if (match) setTexKey(match.key);
+        }
       })
       .catch((e: unknown) => !cancelled && setError(`无法加载抓帧数据：${e instanceof Error ? e.message : String(e)}`));
     return () => {
       cancelled = true;
     };
-  }, [baseUrl, initialPass]);
+  }, [baseUrl, initialPass, initialResource]);
 
   const resources = useMemo(() => new Map<string, CaptureResource>((capture?.resources ?? []).map((r) => [r.id, r])), [capture]);
   const tree = useMemo(() => (capture ? buildTree(capture.passes) : []), [capture]);

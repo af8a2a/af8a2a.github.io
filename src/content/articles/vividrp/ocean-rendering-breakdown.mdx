@@ -1,0 +1,158 @@
+---
+title: VividRP 海洋渲染整帧拆解：从 FFT 波浪到近岸折射
+description: 基于 OceanCaribbeanIslandDemo 的 47 Pass 真实抓帧数据，逐阶段拆解 VividRP 海洋系统的预模拟、不透明快照、ForwardRefractionPass 与天空后处理链路。
+date: 2026-12-22
+project: vividrp
+tags: [Ocean Rendering, VividRP, RenderGraph, Frame Debugger, DX12]
+---
+
+import FrameDebugger from '../../../components/react/frame-debugger/FrameDebugger.tsx';
+import FrameTimeChart from '../../../components/react/FrameTimeChart.tsx';
+
+export const passTimings = [
+  { name: '#29 ForwardRefractionPass', ms: 1.931, detail: '海水着色、近岸折射、湿润与岩石水膜' },
+  { name: '#18 VSMShadowPass', ms: 1.105, detail: '世界空间 Virtual Shadow Map' },
+  { name: '#21 ScreenSpaceShadowPass', ms: 0.525, detail: '屏幕空间方向光阴影解析' },
+  { name: '#8 GBufferPass', ms: 0.453, detail: '不透明几何 GBuffer0–4 与深度' },
+  { name: '#31 SkyInjectionPass', ms: 0.254, detail: '体积云与天空注入' },
+  { name: '#10 MotionVectorPass', ms: 0.142, detail: '逐像素运动矢量' },
+  { name: '#1 PreDepthPass', ms: 0.109, detail: '不透明深度预通道' },
+  { name: '#28 OpaqueColorPyramidPass', ms: 0.097, detail: '不透明 HDR 场景 Mipmap 链与 OpaqueDepth' },
+  { name: '#32 AtmosphericScatteringPass', ms: 0.067, detail: '大气散射与远景空气透视' },
+  { name: '#37 LocalExposurePass', ms: 0.058, detail: '双边网格局部曝光' },
+  { name: '#40 ColorPyramidPass', ms: 0.054, detail: '后处理颜色金字塔' },
+  { name: '#44 UberPostPass', ms: 0.048, detail: '色调映射与色彩分级' },
+];
+
+这篇文章直接基于 VividRP 在 `OceanCaribbeanIslandDemo` 场景下的真实整帧捕获（Unity `7000.0.0a22` · Direct3D 12 · `2560×1440` · 47 个 RenderGraph Pass，快照降采样至 `1280×720`），按 GPU 执行顺序拆解一帧热带海岛与海洋画面是如何一步步构建出来的。
+
+正文里嵌入了几个交互式 Frame Debugger 视图，它们共享同一份抓帧数据和纹理缓存——你可以直接拖动缩放、切 `R / G / B / A` 通道、拉曝光（EV）滑块，或者点击右上角打开[全屏版本](/frame-debugger/ocean-caribbean-island/)。
+
+## 一、管线全景与实测耗时
+
+在 VividRP 里，海洋渲染并不是孤立的一个 Shader，而是**帧前异步计算模拟**与 **RenderGraph 主链路**配合完成的：
+
+1. **主 Pass 循环前的 Async Compute 预模拟**（位于 `PassRecorder.Execution.cs`）：
+   - `VividOceanSystem`：多级联 Stockham Radix-2 IFFT（`OceanFftSpectrum.compute`），基于 JONSWAP/TMA 频谱每帧演化 3–4 个级联，生成位移、偏导、**LEADR 斜率矩**（用于远距离法线滤波）以及表面轨道速度/偏移阵列。
+   - `VividShallowWaterSystem`：2D 变波速浅水方程（`ShallowWaterSim.compute`），采用 9 点各向同性拉普拉斯、CFL 安全子步与 PML 吸收边界，把近岸障碍物和 FFT 轨道强迫耦合在一起；同时以 60 Hz Async Compute 更新海岸泡沫历史（`_VividOceanShoreFoamHistory`）。
+   - `VividOceanShoreFieldSystem`：通过 Jump Flood Algorithm（`OceanShoreFieldJfa.compute`）维护海岸距离场与高度场，为浪花破碎、沙滩干湿线和岩石水膜径流提供几何依据。
+2. **RenderGraph 主渲染阶段**：先完成不透明岛屿、海底沙地和延迟光照，再拍摄一份不透明颜色/深度快照，接着进入核心的 `ForwardRefractionPass` 绘制湿岸与海水，最后叠加天空云层、大气透视和后处理。
+
+下面是本次抓帧中 16 帧平均 GPU 耗时最高的 12 个单节点 Pass：
+
+<FrameTimeChart
+  client:visible
+  title="OceanCaribbeanIslandDemo 单节点 GPU 耗时分布（Top 12）"
+  caption="2560×1440 · Direct3D 12 · 16 帧 GPU ProfilerRecorder 均值（DeferredLighting / Lumen / Antialiasing 为嵌套子图 Pass，未计入单节点耗时）"
+  targets={[]}
+  data={passTimings}
+/>
+
+可以看到，整帧测量到的核心开销集中在两处：负责海面与近岸光学的 **`ForwardRefractionPass`（1.931 ms）**，以及为地形、椰林、木栈桥和海面提供世界空间阴影的 **`VSMShadowPass`（1.105 ms）**。
+
+## 二、不透明海底、岸线法线与延迟光照（Pass #1 – #22）
+
+在画出一滴海水之前，管线先把所有不透明几何——包括露出水面的沙滩、礁石、木栈桥、渔船，以及**水下的海底沙床与珊瑚**——完整渲染一遍：
+
+- **`#1 PreDepthPass`（0.109 ms）**：生成 Reversed-Z 深度缓冲 `PreDepth`（`D32_SFloat_S8_UInt`）。
+- **`#8 GBufferPass`（0.453 ms）**：输出 `GBuffer0`（Albedo）、`GBuffer1`（`A2B10G10R10_UNormPack32` 世界法线）、`GBuffer2`（粗糙度与材质参数）等。
+- **`#18 VSMShadowPass`（1.105 ms）与 `#21 ScreenSpaceShadowPass`（0.525 ms）**：分别构建世界空间虚拟阴影和屏幕空间方向光阴影 `DirectionalShadowTexture`。
+- **`#22 DeferredLightingPass`**：在 HDR 颜色缓冲 `Color`（`R16G16B16A16_SFloat`）中完成不透明场景的直接光与间接光着色。
+
+这里值得单独留意 `GBuffer1`：**后面的 `ForwardRefractionPass` 会直接把 `GBuffer1` 作为输入读取**。一方面，水下太阳漫反射的 Beer–Lambert 路径与焦散需要海底表面法线；另一方面，礁石立面上的潮湿变暗与 12.5 cm 水膜径流也要靠世界法线判断坡度与朝向。
+
+<FrameDebugger
+  client:visible
+  src="/captures/ocean-caribbean-island/capture.json"
+  initialPass={8}
+  initialResource="GBuffer1"
+  height={540}
+  fullPageHref="/frame-debugger/ocean-caribbean-island/"
+/>
+
+> 试一试：在上方下拉框中可以切换 `GBuffer0`（沙滩与海底反照率）、`GBuffer1`（世界法线）和 `PreDepth`；在左侧树里点到 `#21 ScreenSpaceShadowPass` 可以看到木栈桥和礁石投出的方向光阴影。
+
+## 三、折射前的场景快照：`OpaqueColorPyramidPass`（Pass #28，0.097 ms）
+
+海水要计算折射、浅水色吸收、水下深度厚度和近岸反射，必须采样**水体绘制之前**的不透明颜色和深度。如果让海水 Shader 直接采样正在写入的 `Color` 和 `PreDepth`，在 DX12 下既会引发资源状态冲突，也无法拿到低级 Mip 来近似粗糙/浑浊水体的散射模糊。
+
+因此在进入折射阶段前，`#28 OpaqueColorPyramidPass`（Compute Pass，仅耗时 `0.097 ms`）专门做两件事：
+
+1. 将当前 HDR `Color` 拷贝并下采样为带完整 Mipmap 链的 `OpaqueColorPyramid`（`R16G16B16A16_SFloat`）；
+2. 将当前不透明深度拷贝到独立的 `OpaqueDepth`（`R32_SFloat`）。
+
+<FrameDebugger
+  client:visible
+  src="/captures/ocean-caribbean-island/capture.json"
+  initialPass={28}
+  initialResource="OpaqueColorPyramid"
+  height={540}
+  fullPageHref="/frame-debugger/ocean-caribbean-island/"
+/>
+
+> 试一试：此时画面里还没有海水，可以看到完整的海底坡面、礁石底部和干沙。在下拉框里切换到 `OpaqueDepth`，查看水下地形的 Reversed-Z 深度分布（默认 `Range` 自动映射 `[0, 0.0195]`）。
+
+## 四、核心阶段：`ForwardRefractionPass`（Pass #29，1.931 ms）
+
+`#29 ForwardRefractionPass` 是整个海洋渲染的核心。它在 `Record()` 中首先调用 `VividOceanShoreFieldSystem.UpdateShoreHistory` 更新沙滩湿润度与世界空间岩石径流（使用 RK2 中点半拉格朗日平流，耦合重力加速度、自由液面压力梯度与床面阻力），然后按 `VividRefractionBack` → `VividRefraction` 的顺序绘制折射与水体列表：
+
+### 1. 岸线湿润与岩石水膜（`VividRefractionBack`）
+在海面本身绘制之前，先利用 `OpaqueDepth`、`GBuffer1` 法线和海岸历史场，在潮间带沙滩与礁石表面叠加多孔湿润效果——水填充岩石微孔导致漫反射变暗、色度饱和度提升，并在被浪峰拍打的岩壁上绘制向下流淌的 3D 泡沫径流。这样海水退去时不会出现生硬的“干湿交界线”。
+
+### 2. 物理海面着色（`VividRefraction` / `Ocean.shader`）
+海面本体在一个前向 Pass 中依次完成 8 个子阶段：
+
+1. **水深与厚度重建**：读取 `OpaqueDepth` 还原海底世界位置，计算视线穿行水体的光学路径长度，区分深海与浅滩。
+2. **多级联 FFT 波浪 + LEADR**：采样多级联位移/偏导纹理，结合硬件各向异性 Mipmap、LEADR 斜率二阶矩与 Specular AA，保证远景海面既不闪烁又不丢失高光能量。
+3. **直接光与双层阴影**：计算双叶各向异性 LEADR 太阳闪光，并同时叠加来自 `#18 VSMShadowPass` 的世界空间 VSM 阴影（船体、礁石、木栈桥投在水面上的阴影）以及 2-tap FFT Cascade 0 巨浪自阴影。
+4. **深海体散射与浪峰 SSS**：模拟深水区瑞利/米氏体散射和迎光浪峰的蓝绿次表面透射。
+5. **浅水折射、吸收与焦散**：根据折射偏折后的屏幕 UV 采样 `OpaqueColorPyramid`，按水深应用 Beer–Lambert 指数吸收，并结合 `GBuffer1` 叠加无分支 Voronoi 水下焦散。
+6. **海岸碎浪与三层物理泡沫**：利用 AC3 Multi-Ramp 1D LUT、沿岸线法向与切向的双相位流场平流、阈值侵蚀和粗级 Mip 模糊的充气泡沫云，区分高密度白浪、蕾丝状薄沫与水下蓝绿气泡带；外海则由 FFT 空间扩散驱动白帽（whitecaps）。
+7. **反射**：电介质 Fresnel 混合 `SkyIBLCubemap` 与近岸岛屿/礁石的屏幕空间反射（SSR）。
+8. **水线羽化与空气透视**：与第一阶段的岸线湿润层做无缝 Alpha 羽化，并接入大气透视。
+
+### 3. 别忘了 `PreDepth` 的变化
+`ForwardRefractionPass` 不仅向 `Color` 写入海面颜色（HDR 通道峰值达到 `R 2.14 / G 2.32 / B 3.20`），也把**海面深度写回了 `PreDepth`**。这一步非常关键：接下来的天空注入和大气散射都会依据更新后的 `PreDepth` 判断哪些像素是天空背景、哪些像素已经被海面遮挡。
+
+<FrameDebugger
+  client:visible
+  src="/captures/ocean-caribbean-island/capture.json"
+  initialPass={29}
+  initialResource="Color"
+  height={540}
+  fullPageHref="/frame-debugger/ocean-caribbean-island/"
+/>
+
+> 试一试：
+> - 拉动工具栏的 **EV 滑块**（例如调到 `-1.5` 或 `+1.5`），可以清楚看到海面太阳高光与浅滩水色保留的完整 HDR 动态范围；
+> - 下拉框切换到 **`PreDepth`**，再和 `Inputs` 里的 **`OpaqueDepth (from #28)`** 来回切换，就能直观看到海水写入深度缓冲前后的差别；
+> - 下拉框切换到 `Inputs` 里的 **`OpaqueColorPyramid (from #28)`**，直接对照折射前后的画面变化。
+
+## 五、天空注入、大气散射与后处理收尾（Pass #31 – #44）
+
+水体与透明物体（`#30 DrawTransparentPass`，`0.006 ms`）绘制完成后，天际线与远景海岛还缺少云层和空气透视，HDR 亮度也尚未映射到显示范围：
+
+- **`#31 SkyInjectionPass`（0.254 ms）**：结合更新后的 `PreDepth` 与 `SkyViewLUT`，把天空与体积云注入背景像素，同时保留近景椰林和海面的正确遮挡。
+- **`#32 AtmosphericScatteringPass`（0.067 ms）**：对远景海平面和离岛叠加空气透视与大气散射（随后 `#33 GenerateViewZPass` 输出的线性深度最远可达 `14,000 m`）。
+- **`#37 LocalExposurePass`（0.058 ms）**：使用 `40×23` 双边网格做局部曝光，在不压暗海面反光的前提下保留近景暗部椰林和礁石阴影的层次。
+- **`#43 AntialiasingPass`**：结合 `#10 MotionVectors` 执行时域抗锯齿，进一步稳定海面高频波纹高光。
+- **`#44 UberPostPass`（0.048 ms）**：采样 3D LUT（`ColorGradingTexture`）完成色调映射与色彩分级，把 HDR 峰值 `[2.14, 2.31, 2.76]` 平滑压缩到最终显示输出 `[0..0.91]`。
+
+<FrameDebugger
+  client:visible
+  src="/captures/ocean-caribbean-island/capture.json"
+  initialPass={44}
+  initialResource="UberPostOutput"
+  height={540}
+  fullPageHref="/frame-debugger/ocean-caribbean-island/"
+/>
+
+> 试一试：点击左侧 Pass 树，用键盘 `↑` / `↓` 从 `#29 ForwardRefractionPass` 一路往下按到 `#31` → `#32` → `#37` → `#43` → `#44`，可以完整看到“加入云层 → 远景空气透视 → 局部曝光 → 抗锯齿 → 色调映射”的逐级变化。
+
+## 小结
+
+从这帧 2560×1440 的真实抓帧来看，VividRP 的海洋管线把“物理模拟”和“光学着色”拆得很清楚：
+
+- **模拟解耦**：FFT 多级联波谱、2D 浅水方程和 60 Hz 海岸泡沫在 Async Compute 上推进，主渲染循环只消费贴图与场数据；
+- **渲染紧凑**：除 `OpaqueColorPyramidPass`（0.10 ms）做一次前置快照外，绝大部分海面与近岸效果都收敛在 `ForwardRefractionPass`（1.93 ms）一次完成，减少全屏带宽往返；
+- **可继续深挖的点**：当前抓帧记录的是中远景主相机视角，像近岸礁石水膜径流、湿沙反光与拍岸浪花细节在近景机位会更明显——后续可以再把 `POI - Beach Backwash` 和 `POI - Reef Runup` 机位也导进 Frame Debugger 做对比。
