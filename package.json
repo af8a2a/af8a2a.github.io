@@ -11,6 +11,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
+    "captures:synthetic": "node scripts/make-synthetic-capture.mjs",
     "astro": "astro"
   },
   "dependencies": {

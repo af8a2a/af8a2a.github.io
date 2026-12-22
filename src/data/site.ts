@@ -49,7 +49,7 @@ export const caseStudies: CaseStudy[] = [
   { title: 'Character Rendering', project: 'Metallic', href: '/projects/metallic/' },
   { title: 'Real-time PBR in the Browser', project: 'WebGPU Lab', href: '/articles/lab/webgpu-pbr-playground/' },
   { title: 'Virtual Texturing', project: 'VividRP', href: '/projects/vividrp/' },
-  { title: 'Ocean Rendering' },
+  { title: 'Web Frame Debugger', project: 'VividRP Tools', href: '/frame-debugger/' },
 ];
 
 export const footerLinks = [

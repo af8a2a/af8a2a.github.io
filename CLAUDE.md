@@ -70,6 +70,17 @@ full-screen triangle with a `vec4` uniform array on WebGPU, falling back to WebG
 twice (WGSL + GLSL ES 3.0) following the contract in that file's header; see `PbrPlayground.tsx` for the
 render loop (ResizeObserver, IntersectionObserver pause, params via ref).
 
+## Frame Debugger (frame captures)
+
+- Contract: `src/lib/frame-capture/types.ts` (`vivid-frame-capture` v1). Producer is VividRP's
+  Frame Capture tool (`Custom_URP/Editor/FrameCapture`, docs in `Documentation~/FrameCapture.md`); keep both in sync.
+- Publish a capture by copying its folder to `public/captures/<id>/` (`capture.json` + `textures/`).
+  `/frame-debugger/` and `/frame-debugger/<id>/` are generated from that folder at build time.
+- Embed in MDX: `<FrameDebugger client:only="react" src="/captures/<id>/capture.json" height={620} fullPageHref="/frame-debugger/<id>/" />`.
+- The viewer decodes PNGs itself (`png.ts`; `<img>`/canvas would lose 16-bit data and premultiply alpha) and
+  shows RGBA32F textures with WebGL2 (`texture-view.ts`).
+- `npm run captures:synthetic` regenerates the clearly-labelled synthetic demo capture.
+
 ## Media
 
 GitHub Pages: site ≤ 1 GB, file < 100 MB. Screenshots as jpg/webp ≤ ~300 KB. Embed long videos

@@ -1,0 +1,23 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import FrameDebugger from '../../components/react/frame-debugger/FrameDebugger.tsx';
+import { listCaptures, type CaptureEntry } from '../../lib/frame-capture/catalog';
+import { url } from '../../lib/url';
+
+export function getStaticPaths() {
+  return listCaptures().map((entry) => ({ params: { id: entry.id }, props: { entry } }));
+}
+
+const { entry } = Astro.props as { entry: CaptureEntry };
+const c = entry.capture;
+---
+
+<BaseLayout title={`${c.title ?? entry.id} · Frame Debugger`} description={c.description}>
+  <main class="mx-auto max-w-[1600px] px-3 pt-3 md:px-5">
+    <div class="mb-2 flex items-center gap-3 text-sm">
+      <a href={url('/frame-debugger/')} class="text-muted hover:text-ink">← Frame Debugger</a>
+      <span class="text-faint">↑/↓ 或 J/K 切换 Pass · 1–4 切换通道 · Shift+点击通道单独显示</span>
+    </div>
+    <FrameDebugger client:only="react" src={url(entry.src)} height="calc(100vh - 9rem)" />
+  </main>
+</BaseLayout>

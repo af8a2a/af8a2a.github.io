@@ -1,0 +1,45 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import { listCaptures } from '../../lib/frame-capture/catalog';
+import { formatDate, url } from '../../lib/url';
+
+const captures = listCaptures();
+---
+
+<BaseLayout title="Frame Debugger" description="逐 Pass 交互式查看 VividRP 的一帧渲染。">
+  <main class="mx-auto max-w-6xl px-5 pt-10 md:px-8">
+    <h1 class="text-3xl font-bold">Frame Debugger</h1>
+    <p class="mt-2 max-w-3xl text-muted">
+      类似 Unity Frame Debugger 的网页版查看器：按执行顺序逐个查看 RenderGraph 中每个 Pass 写出的纹理、读写的资源和 GPU 耗时。
+      抓帧数据由 VividRP 的 Frame Capture 工具导出。
+    </p>
+
+    <ul class="mt-8 grid gap-3 md:grid-cols-2">
+      {
+        captures.map(({ id, capture: c }) => {
+          const textures = c.passes.reduce((n, p) => n + p.snapshots.length, 0);
+          return (
+            <li>
+              <a href={url(`/frame-debugger/${id}/`)} class="block rounded-[10px] bg-card p-4 transition hover:ring-1 hover:ring-accent">
+                <div class="flex items-center gap-2">
+                  <span class="font-medium text-ink">{c.title ?? id}</span>
+                  {c.synthetic && <span class="rounded bg-warm/15 px-1.5 py-0.5 text-[11px] text-warm">合成示例数据</span>}
+                </div>
+                <p class="mt-1 text-sm text-muted">
+                  {c.source.pipeline} · {c.source.camera} · {c.source.width}×{c.source.height}
+                  {c.source.scene ? ` · ${c.source.scene}` : ''}
+                </p>
+                <p class="mt-2 font-mono text-xs text-faint">
+                  {c.passes.length} passes · {textures} textures · {formatDate(new Date(c.capturedAt))}
+                </p>
+              </a>
+            </li>
+          );
+        })
+      }
+    </ul>
+    {captures.length === 0 && <p class="mt-8 text-muted">还没有发布的抓帧。</p>}
+    <SiteFooter />
+  </main>
+</BaseLayout>

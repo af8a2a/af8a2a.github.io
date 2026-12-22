@@ -1,0 +1,35 @@
+---
+title: 网页版 Frame Debugger：逐 Pass 查看 VividRP 的一帧
+description: 从 VividRP 的 RenderGraph 逐 Pass 导出纹理快照，在浏览器里像 Unity Frame Debugger 一样一步步查看。
+date: 2026-12-22
+project: vividrp
+tags: [Frame Debugger, RenderGraph, Tools, WebGL2]
+---
+
+import FrameDebugger from '../../../components/react/frame-debugger/FrameDebugger.tsx';
+
+Unity 自带的 Frame Debugger 在当前 Editor 版本上检查 Raster / Native RenderPass 会崩溃，也没法把结果分享给别人。所以我给 VividRP 写了一套自己的抓帧流程：在 RenderGraph 录制每个 Pass 之后插入回读，把它写出的纹理存成 PNG，再用下面这个网页组件查看。
+
+<FrameDebugger client:only="react" src="/captures/synthetic-demo/capture.json" height={620} fullPageHref="/frame-debugger/synthetic-demo/" />
+
+> 上面加载的是**合成示例数据**：图像由一个 CPU 光线追踪脚本生成，Pass 名称模仿延迟管线，耗时只是示意。用 VividRP 导出真实抓帧后，换成对应的 `capture.json` 即可。
+
+## 怎么用
+
+- **左侧**是 Pass 树，按执行顺序排列，分组来自 RenderGraph 的子图。`R` / `C` / `U` / `G` 分别是 Raster / Compute / Unsafe / Graph Pass，划掉的是本帧未激活的 Pass。
+- **中间**显示当前 Pass 写出的纹理，下拉框里还能切到它读取的输入纹理（取自之前最后一次写入该资源的 Pass）。滚轮缩放，拖动平移，双击适配；放大后会显示像素网格，悬停可以看到精确的浮点值。
+- **工具栏**：`R G B A` 通道开关（Shift+点击单独显示），`Color` 模式按曝光（EV）显示线性颜色，`Range` 模式把 `[min, max]` 映射到黑白，适合看深度、法线、运动矢量这类数据。
+- **右侧**是 Pass 详情：类型、状态、GPU 耗时、读写资源列表（点击可切换显示）以及当前纹理的格式和数值范围。
+- 键盘：`↑` / `↓`（或 `J` / `K`）切换 Pass，`1`–`4` 切换通道。
+
+## 数据格式
+
+一次抓帧是一个文件夹：`capture.json` 加上 `textures/*.png`。为了在网页里拿到精确数值，纹理按格式选择编码：
+
+| 编码 | 用于 | 还原方式 |
+| --- | --- | --- |
+| `srgb8` | sRGB 颜色目标 | 8 位 PNG，RGB 按 sRGB 解码 |
+| `linear` | UNorm 数据、深度、带符号或浮点数据 | 8 / 16 位 PNG，每通道 `n × scale + bias` |
+| `rgbe` | 正值 HDR 颜色 | 8 位 RGBA 共享指数 |
+
+浏览器用 `<img>` 解码 PNG 时会丢掉 16 位精度，也会因为预乘 Alpha 损坏透明像素的颜色（G-Buffer 里很常见），所以查看器自己做 PNG 解压和反滤波，再把数据作为 `RGBA32F` 纹理交给 WebGL2 显示。格式定义在 `src/lib/frame-capture/types.ts`，VividRP 一侧的导出工具按同一份约定生成数据。
