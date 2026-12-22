@@ -1,0 +1,158 @@
+---
+title: Metallic 实时毛发与皮肤：16.8M PPLL + SkinSSS vs 硬件 LSS 路径追踪
+description: 拆解 Metallic 的统一毛发与皮肤管线：16 字节对齐 128 分片 PPLL、4 层 DOM 与 Zinke 双散射、Separable Burley SkinSSS、Lumen 双向 GI、DLSS-DLAA Post-Fringe 以及硬件 LSS 光追参考。
+date: 2026-12-22
+project: metallic
+tags: [Metallic, Vulkan 1.4, Groom, PPLL, SkinSSS, LSS, Path Tracing, Slang]
+cover: /images/metallic/01_groom_skinsss_vs_lss_pt.jpg
+---
+
+import ImageCompare from '../../../components/react/ImageCompare.tsx';
+import FrameTimeChart from '../../../components/react/FrameTimeChart.tsx';
+
+export const groomBenchmarks = [
+  {
+    name: 'Hair Library (6 Archetypes)',
+    ms: 9.62,
+    detail: 'groom-hair-library · 23,040 根发丝 / 253,440 线段 · 6 种 Chiang 发质同屏',
+  },
+  {
+    name: 'Strands + SkinSSS + DLAA',
+    ms: 11.45,
+    detail: 'groom-realtime-strands-dlss · 15K 发丝 16.8M PPLL + SkinSSS + DLSS-DLAA',
+  },
+  {
+    name: 'Flagship: + Lumen GI',
+    ms: 16.34,
+    detail: 'groom-realtime-strands-lumen-dlss · Lumen 双向 GI + SkinSSS + 16.8M PPLL + DLAA（ROI 23.04 dB PSNR）',
+  },
+  {
+    name: 'Hardware LSS PT + DLSS-RR',
+    ms: 44.71,
+    detail: 'groom-pathtracing-lss-dlss-rr · 动态硬件 LSS BLAS Refit + 6-Bounce OpenPBR/Chiang PT + DLSS-RR',
+  },
+];
+
+在实时渲染里，写实人像毛发和皮肤通常面临两套割裂的问题：
+
+- **几何与排序**：一根发丝在屏幕上往往不到半个像素宽，常规深度缓冲无法处理多层半透明覆盖，而离线路径追踪又太慢；
+- **光传输一致性**：如果实时管线和光追参考各自维护一套材质代码和物理模拟，实时效果很难对着 Ground Truth 收敛调优。
+
+Metallic 的做法是把**实时光栅管线**和**硬件光追管线**建立在同一份 `.mgrm` v2 资产、同一套 GPU XPBD 物理模拟和同一个 `IFiberMaterialProgram` 材质契约之上。下图是两套管线在同一人像上的实机对照（左侧 61 fps 实时旗舰管线，右侧 6-Bounce 硬件 LSS 路径追踪 + DLSS-RR）：
+
+![Metallic Groom Real-Time Flagship vs Hardware LSS Path Tracing](/images/metallic/01_groom_skinsss_vs_lss_pt.jpg)
+
+## 一、两条统一管线与 RTX 5070 Ti 实测开销
+
+两条管线在 `GroomSubsystem` 前端完全共享头皮绑定变形、引导发丝物理模拟与插值：
+
+```text
+共享前端：GroomDeformScalpPass → GroomSimulateGuidesPass (XPBD + 7 原语防穿模) → GroomInterpolateStrandsPass
+  ├─ 实时旗舰 (25 Nodes, 16.34 ms):
+  │    VisibilityBuffer → StrandVisibility (Task/Mesh + 16.8M PPLL + 4-Slab DOM)
+  │    → Lumen GI (GDF / SurfaceCache / Radiosity / TranslucencyVolume / RadianceCache / ScreenProbe / ShortRangeAO)
+  │    → ScreenSpaceSubsurface (Separable Burley SkinSSS + 4×4 B-Spline Hair DOM + 毫米级接触阴影)
+  │    → StrandLighting (DOM + Zinke Dual-Scattering) → DLSS-DLAA → StrandTemporalResolve (Post-Fringe) → ACES2
+  └─ 硬件 LSS 光追 (9 Nodes, 44.71 ms):
+       SceneAccelerationStructure (VK_NV_ray_tracing_linear_swept_spheres 原地 Refit)
+       → ScenePathTrace (1 spp 6-Bounce OpenPBR + RTXCRChiang.DOTS) → Streamline DLSS-RR → ACES2
+```
+
+在 NVIDIA GeForce RTX 5070 Ti（1920×1080 原生分辨率）上，4 档毛发管线的实测 GPU 帧时如下——可以切换 `30 / 60 / 120 fps` 预算线对比：
+
+<FrameTimeChart
+  client:visible
+  title="Metallic 毛发管线阶梯性能对比"
+  caption="NVIDIA GeForce RTX 5070 Ti · 1920×1080 原生分辨率"
+  targets={[30, 60, 120]}
+  data={groomBenchmarks}
+/>
+
+开启完整 Lumen 双向 GI + SkinSSS + 16.8M PPLL + DLSS-DLAA 后，帧时保持在 **`16.34 ms`（61.2 fps）**，人脸与毛发 ROI 区域相对 64 spp 硬件 LSS 路径追踪参考达到 **`23.04 dB` PSNR**。
+
+## 二、16.8M 零拷贝 Task/Mesh Shader + 128 分片 PPLL
+
+发丝可见性（`StrandVisibilityPass` / `StrandMeshRaster.slang`）采用 **Task + Mesh Shader** 驱动的 Per-Pixel Linked List（PPLL）。为了在高密度重叠发丝下避免原子争用和带宽爆炸，数据结构卡死了两个硬件对齐点（定义在 `StrandMeshRasterParameters.h`）：
+
+1. **16 字节 128-bit 对齐节点**：每个 PPLL 节点恰好是一个 `uint4`（`static_assert(sizeof(StrandPpllNode) == 16)`），读写都能合并成单次 `LDG.128 / STG.128` 事务；默认分配 **16,777,216 个节点**（约 256 MiB），上限可扩展至 31.875M（受 25-bit `kStrandPpllNull = 0x01FFFFFF` 指针位宽约束）。
+2. **128 路 L2 分片分配器**：全局单原子计数器在百万级发丝片元并发写入时会严重串行化，因此分配器拆成了 `128` 个分片，每个计数器按 `16 × uint`（64 字节 = 1 条 Cache Line）步长排布，彻底消除跨 SM 伪共享（False Sharing）。
+
+```cpp
+// Source/Runtime/Render/Core/StrandMeshRasterParameters.h
+static const StrandMeshUInt kStrandPpllNull        = 0x01FFFFFFu; // 25-bit null sentinel
+static const StrandMeshUInt kStrandPpllShardCount  = 128u;        // 128 L2-striped allocators
+static const StrandMeshUInt kStrandPpllShardStride = 16u;         // 64 B / counter (1 cache line, zero false sharing)
+static const StrandMeshUInt kStrandDefaultPpllNodes = 16777216u;  // 16M fragments (~256 MiB at 16 B/node)
+
+// Compact 16-byte (uint4) 128-bit aligned PPLL node (single LDG.128 / STG.128):
+//   w0: segment[20:0] (21b) | cov11[31:21] (11b coverage)
+//   w1: next[24:0]    (25b) | u7[31:25]    (7b root-to-tip)
+//   w2: depthFp24[23:0]     | hMin8[31:24] (snorm8 + 127)
+//   w3: strandId24[23:0]    | hMax8[31:24] (snorm8 + 127)
+struct StrandPpllNode {
+    StrandMeshUInt w0, w1, w2, w3;
+};
+```
+
+在进入片元阶段前，Task/Mesh 阶段还会执行 **6 级不透明 Hi-Z 粗剔除**（`meshHiZTest`），把被头颅、颈部完全遮挡的发丝簇直接丢弃；同时顺手为 `StrandLightingPass` 和 `Lumen` 输出 4 层 `512×512` 的 **Deep Opacity Map（DOM）** 与前端发丝深度。
+
+## 三、交互对比：Lumen 双向 GI + 统一 SkinSSS 带来的变化
+
+下面两组对比图由 Metallic `LookDev --capture` 以同一机位 1:1 像素对齐输出。拖动中间滑块可以直接对比关闭和开启 **Lumen 双向 GI + 统一 SkinSSS** 后的脸部与发丝细节：
+
+### 1. 近景面部与发丝（1920×1080 原生捕获）
+
+<ImageCompare
+  client:visible
+  before="/images/metallic/groom-article/strands_dlaa.jpg"
+  after="/images/metallic/groom-article/realtime_1080.jpg"
+  beforeLabel="Strands + DLSS-DLAA"
+  afterLabel="Flagship: + Lumen GI + Unified SkinSSS"
+  alt="近景人像对比：关闭与开启 Lumen 双向 GI 和统一 SkinSSS"
+/>
+
+拖动滑块重点观察以下几个区域：
+
+- **眼窝、眉弓与鼻翼**：`ScreenSpaceSubsurfacePass` 在 `512×512` 的 `opaqueDomDepth` 硬件图集上做柔和的头颅自阴影，再叠加**毫米级屏幕空间接触阴影光线步进**（从法线外偏 `2.2 mm` 沿主光方向步进），补齐 DOM 纹素尺寸以下的上眼睑、鼻孔边缘与唇缝阴影；
+- **脸颊与发际线**：Separable Burley SkinSSS 以 `RGB = (1.0, 0.37, 0.18)` 的平均自由程比例分别扩散红绿蓝三通道，并引入 Split-Albedo 与发际线暖红渗色，避免传统屏幕空间模糊把眉毛和毛孔糊成一片；
+- **头发对脸颊的双向间接光**：开启 Lumen（`TranslucencyVolume` + `World RadianceCache` + `ScreenTrace` 发丝弹射 + `ShortRangeAO`）后，栗棕色发丝反射的暖色环境光会自然照亮两侧脸颊与颈部阴影，脸部不再显得“发灰”。
+
+此外，头发投射到皮肤上的阴影（Hair-on-Opaque）并没有直接做粗暴的最近邻采样：在 `ScreenSpaceSubsurface.slang` 中，主光源的 4 层 Hair DOM 查询使用 **C2 连续的 4×4 均匀三次 B-Spline PCF**，专门消除近景脸颊与眼球上的块状锯齿和半影鼓包。
+
+### 2. 全景半身对比：Hair-TAA vs Lumen GI + DLSS-DLAA Post-Fringe
+
+<ImageCompare
+  client:visible
+  before="/images/metallic/groom-article/base_def.jpg"
+  after="/images/metallic/groom-article/flagship_def.jpg"
+  beforeLabel="Base Strands (Hair-TAA)"
+  afterLabel="Flagship (Lumen GI + SkinSSS + DLSS-DLAA)"
+  alt="全景半身对比：基础 Hair-TAA 与旗舰 Lumen GI + DLSS-DLAA Post-Fringe"
+/>
+
+## 四、双速度时域重投影与 `Fiber.identity` 遮挡拒绝
+
+实时毛发最难解决的画面瑕疵不是单帧噪点，而是**细碎发丝交错运动时的鬼影（Ghosting）**：一缕深色前景发丝扫过明亮背景时，普通 TAA 会把背景色拖在发丝后面。
+
+Metallic 在 `StrandTemporalResolvePass` 中给毛发单独维护了两条重投影路径，并借助 `TemporalHistoryBank` 中的 `RGBA32Uint` Ping-Pong 历史缓冲保存每像素的 `Fiber.identity`（`strandId, segLocalId, u, coverage`）：
+
+1. **核心与碎发分离（Dual-Velocity + Post-Fringe）**：
+   - 高覆盖率发丝主体（`baseColor`）走常规 `3×3` 最近深度膨胀运动矢量 + `5-tap Catmull-Rom` + Karis 色调映射 YCoCg 方差裁剪（或直接交给 `StreamlineDLSSSRPass` 做 DLSS-DLAA）；
+   - 低透明度飘散碎发（`fringeColor`）单独用最前端发丝自身的速度 `Fiber.motion.xy` 重投影，在 DLSS-DLAA 之后以 **Post-Fringe** 合成，防止超分把单像素细丝当作噪点抹掉。
+2. **基于 `strandId` 与 `u` 的跨发丝拒绝**：重投影到上一帧 `prevUv` 后，检查 `3×3` 窗口内是否存在相同 `strandId` 且根到梢参数差满足 `|u_prev - u_curr| <= 0.18` 的历史像素。一旦检测到**跨发丝遮挡切换**，立即收紧 YCoCg 裁剪框（`gamma <= 0.55`）并抬高当前帧权重（`alpha >= 0.75`，`fringeBlend >= 0.85`）；检测到**空出像素解遮挡**时，直接强制 `fringeBlend = 1.0` 清空拖尾。
+
+## 五、硬件 LSS 光追参考与跨厂商 AABB 回退
+
+为了确保实时管线的光学外观有物理锚点，Metallic 在 `SceneAccelerationStructurePass` 和 `GroomCurveBLAS.slang` 中让同一批动态发丝直接进入硬件光追：
+
+- **硬件 LSS（`VK_NV_ray_tracing_linear_swept_spheres`）**：在支持 LSS 的 RTX GPU 上以 `LIST` 模式构建线性扫掠球 BLAS，每帧模拟后原地 Refit，并用高位标记 `kGroomRayInstanceIdBit`（`0x00800000`）区分普通三角网格实例；
+- **跨厂商解析 AABB 回退**：不支持硬件 LSS 的设备上自动切换到 `groomCurveMode = "aabb"`，在 `intersectGroomSegmentRay` 中对线性扫掠球包络加半球端盖做解析求交，保证内外表面命中结果与硬件 LSS 一致；
+- **零 ABI 膨胀的统一材质契约**：光追命中后，`decodeGroomRayHit` 还原切线 `tangent`、归一化圆柱外法线与根梢参数 `u`，随后经 `IFiberMaterialProgram` 调用与屏幕空间 `NativeStrands.slang` **完全一致**的 `RTXCRChiang.DOTS`（Chiang 2016 近场模型）或 `RTXCRFarField.DOTS`（d'Eon 2022 远场模型）着色程序，整个 `SceneMaterialData` 结构体仍严格保持 736 字节不变。
+
+依托这套统一的 Chiang 2016 纤维着色程序，Metallic 也内置了 6 种物理发质同屏对比展台（23,040 根发丝 / 253,440 线段，RTX 5070 Ti 1080p 仅需 `9.62 ms`）：
+
+![Metallic Groom Hair Library 6 Archetypes](/images/metallic/03_groom_hair_library.jpg)
+
+## 小结
+
+把 16.8M PPLL 光栅毛发、Separable Burley SkinSSS、Lumen 双向 GI 和动态硬件 LSS 路径追踪放在同一个实验框架里，最大的收益不是单纯堆功能，而是**实时近似始终有一份同资产、同物理、同 BSDF 的 6-Bounce 光追 Ground Truth 可以对齐**——无论是调 DOM 的 4×4 B-Spline PCF 软阴影，还是校准发际线暖红渗色与双散射能量，都能直接在同一个场景里量化验证。
