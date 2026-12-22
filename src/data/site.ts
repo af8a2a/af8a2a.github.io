@@ -29,9 +29,9 @@ export const hero = {
   title: 'Rendering without compromises.',
   tags: ['GPU Architecture', 'Real-time Lighting', 'Advanced Materials', 'Rendering Systems'],
   showreel: {
-    poster: '/images/metallic/hero_banner.jpg',
-    label: 'Showreel / 实际渲染场景',
-    // video: '/videos/showreel.mp4',
+    poster: '/images/vividrp/ocean_main.jpg',
+    video: '/videos/showreel.mp4',
+    label: 'Showreel · VividRP & Metallic',
     // embed: 'https://player.bilibili.com/player.html?bvid=BVxxxx&autoplay=0',
   } satisfies Showreel,
 };

@@ -11,8 +11,8 @@ const playable = Boolean(reel.video || reel.embed);
 
 <div
   class:list={[
-    'relative overflow-hidden rounded-lg bg-black/20',
-    playable ? 'aspect-video' : 'aspect-[2/1] border border-line sm:aspect-[4/1]',
+    'relative overflow-hidden rounded-lg border border-line bg-black/30',
+    playable ? 'aspect-video' : 'aspect-[2/1] sm:aspect-[4/1]',
   ]}
 >
   {
@@ -20,12 +20,17 @@ const playable = Boolean(reel.video || reel.embed);
       <iframe src={reel.embed} class="absolute inset-0 size-full" allowfullscreen loading="lazy" title={reel.label ?? 'Showreel'} />
     ) : reel.video ? (
       <video
+        data-showreel-video
         src={url(reel.video)}
         poster={reel.poster ? url(reel.poster) : undefined}
         class="absolute inset-0 size-full object-cover"
+        autoplay
+        muted
+        loop
         controls
         playsinline
         preload="metadata"
+        aria-label={reel.label ?? 'Rendering Showreel'}
       />
     ) : (
       <>
@@ -44,3 +49,12 @@ const playable = Boolean(reel.video || reel.embed);
     )
   }
 </div>
+
+<script>
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.querySelectorAll<HTMLVideoElement>('[data-showreel-video]').forEach((v) => {
+      v.removeAttribute('autoplay');
+      v.pause();
+    });
+  }
+</script>
