@@ -44,11 +44,11 @@ export interface CaseStudy {
 }
 
 export const caseStudies: CaseStudy[] = [
-  { title: 'Global Illumination', project: 'Metallic', href: '/projects/metallic/' },
-  { title: 'GPU Driven', project: 'Metallic · VividRP', href: '/projects/metallic/' },
+  { title: 'Neural Volumetric Clouds', project: 'Metallic · EVNCS & Froxel', href: '/articles/metallic/neural-volumetric-clouds-evncs/' },
+  { title: 'Global Illumination', project: 'Metallic · Lumen & VSM', href: '/projects/metallic/' },
   { title: 'Character Rendering', project: 'Metallic · Groom & SkinSSS', href: '/articles/metallic/groom-ppll-vs-lss-pathtracing/' },
   { title: 'Real-time PBR in the Browser', project: 'WebGPU Lab', href: '/articles/lab/webgpu-pbr-playground/' },
-  { title: 'Virtual Texturing', project: 'VividRP', href: '/projects/vividrp/' },
+  { title: 'GPU Driven & Virtual Texturing', project: 'Metallic · VividRP', href: '/projects/vividrp/' },
   { title: 'Ocean Rendering', project: 'VividRP · Frame Debugger', href: '/articles/vividrp/ocean-rendering-breakdown/' },
 ];
 

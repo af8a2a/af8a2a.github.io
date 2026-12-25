@@ -1,0 +1,521 @@
+---
+title: Metallic 神经渲染体积云：从 768-Bounce 蒙特卡洛到解耦 Froxel EVNCS
+description: 拆解 Metallic 的环境体积神经云着色管线（EVNCS）：无偏 CUDA 蒙特卡洛数据生成、自描述 .mcncloud.bin v2 资产、Vulkan Cooperative Vector 与 Packed-FP16 双推理后端、分辨率无关 160×90×64 Froxel 解耦以及 3 层动态风频域切片。
+date: 2026-12-25
+project: metallic
+tags: [Metallic, Vulkan 1.4, Volumetric Clouds, Neural Rendering, Cooperative Vector, Froxel, Slang]
+cover: /images/metallic/evncs-article/evncs_sunset_1080.jpg
+draft: false
+---
+
+import FrameTimeChart from '../../../components/react/FrameTimeChart.tsx';
+import ImageCompare from '../../../components/react/ImageCompare.tsx';
+import ParetoFrontierChart from '../../../components/react/ParetoFrontierChart.tsx';
+
+export const windBenchmarks = [
+  {
+    name: '720p Wind 10 m/s · Baseline',
+    ms: 11.51,
+    detail: '优化前：动态风推进每帧触发全量 CloudShadow + GGX IBL 重建（RTX 5060）',
+  },
+  {
+    name: '1080p Wind 10 m/s · Decoupled',
+    ms: 4.12,
+    detail: '3 层风频解耦 + 硬件三线性 GGX IBL + EVNCS（-124 MiB VRAM，0 VUIDs）',
+  },
+  {
+    name: '720p Wind 10 m/s · Decoupled',
+    ms: 2.35,
+    detail: '3 层风频解耦后 720p 实测整帧耗时（相较 Baseline 提速 4.90×）',
+  },
+];
+
+export const stageCostBenchmarks = [
+  {
+    name: 'GGX IBL Prefilter · Software 8-Tap',
+    ms: 5.48,
+    detail: 'EnvironmentPrefilter.slang 优化前软件 8-tap Load 预滤波',
+  },
+  {
+    name: 'GGX IBL Prefilter · HW Trilinear',
+    ms: 1.67,
+    detail: '硬件三线性 SampleLevel + Specular Layer 0 单采样快速路径（3.29×，74.4 dB PSNR）',
+  },
+  {
+    name: 'Froxel EVNCS Build (160×90×64)',
+    ms: 0.65,
+    detail: 'F0a/F0b/F1/F2 完整稀疏 Froxel 构建耗时：720p 至 4K 保持 O(1) 恒定',
+  },
+];
+
+云滴在可见光波段的单次散射反照率约为 `ω₀ = 0.999`，积雨云层光学厚度 `τ = σ_t · H` 可达 `35–200`。在这种高反照率、大光学厚度介质中，出射辐射度由数十至数百次散射主导。
+
+实时管线常用的 3-Octave 指数衰减叠加（配合 Beer-Powder 经验项）本质上是对各向同性平板层的低阶拟合：在正午积云下误差较小，但在低太阳仰角掠射、厚积雨云砧（Anvil）、晨昏日月双光源或高反照率地表条件下，既缺少能量守恒上界（白炉测试漂移），也无法准确表达天顶短波天光与地面长波回弹在云层内部的深度衰减。
+
+Metallic 的 **Environmental Volumetric Neural Cloud Shading（EVNCS）** 基于 HPG 2026 的双头太阳多散射与三方向环境传输分解，将离线 768-Bounce 无偏 CUDA 蒙特卡洛真值拟合为自描述的 `.mcncloud.bin` v2 资产（默认 `2×32` 档仅 **`3.64 KiB`**，未见集 **`41.75 dB`** PSNR）。运行时通过 **`160×90×64 RGBA16F` 稀疏 Froxel 解耦**与 **3 层动态风频域切片**，在 NVIDIA GeForce RTX 5060 上将神经辐射场构建耗时固定在 **`0.65 ms`（720p–4K `O(1)`）**，4K `4×64` Quality 档稳定在 **`98 FPS`**，`10 m/s` 动态风整帧耗时由 **`11.51 ms` 降至 `2.35 ms`**。
+
+![Metallic EVNCS Sunset Towering Cumulus over Ancient Rift Valley](/images/metallic/evncs-article/evncs_sunset_1080.jpg)
+
+```text
+离线真值与训练 (Tools/CloudNeural)
+  GenerateCloudDataset.cu (60 云场 × 1024 paths, 最高 768-Bounce 无偏 MC)
+  → TrainCloudNeuralShading.py (75 FP32 + 15 QAT-FP16) → 自描述 .mcncloud.bin v2 (Perf / Balanced / Quality)
+                                                              ↓
+运行时统一资源层 (CloudNeuralResources + 9×1 CloudNeuralEnvironmentLut)
+  同时构建 VK_NV_cooperative_vector 与 Portable Packed-FP16 权重 + 128 B GPUCloudNeuralBindings (单句柄 Bindless)
+     ├─ Froxel 解耦实时主路径：F0a/F0b 64-bit 稀疏压缩 → F1 Indirect MLP → F2 随风重投影 → MODE=2 步进合成
+     └─ 同源消费端：Per-Sample CloudView · SkyView · 5 相位硬件三线性 GGX IBL · ScenePathTrace 光追参考
+```
+
+## 一、光学分解：解析单散射 + 双头多散射 + 三方向环境传输
+
+直接用小容量 MLP 回归总内散射辐射度存在两项数值矛盾：第一，水滴前向 Mie 相位峰（`g = 0.85`）在 `μ = dot(V, L) → 1` 处梯度陡峭，低维隐藏层会产生角向平滑误差，导致云缘银边模糊；第二，昼夜大气直射照度与地表反照跨越数个数量级，耦合训练会挤占网络表达几何散射传输的有效位宽。
+
+`Shaders/Modules/NeuralCloudShading.slang` 将采样点的源辐射度 `J_total` 分解为解析单散射、双头天体多散射与无量纲三方向环境传输三项：
+
+```text
+J_total = J_single_analytic + J_multi_neural + J_env_neural
+
+1. 解析单散射（保留 3-Lobe Mie+HG 高频相位峰）:
+   Φ_SS      = ω₀ · V_sun · P_mie3(μ)
+   P_mie3(μ) = 0.45 · HG(μ, 0.85) + 0.40 · HG(μ, 0.30) + 0.15 · HG(μ, -0.30)
+
+2. 双头天体多散射（由近场 600 m 透射率 V_near 插值直照表层与深层阴影分布）:
+   Φ_MS        = lerp(φ_indirect_ms, φ_direct_ms, V_near) · multiScatterScale
+   J_celestial = opaqueVis · (Φ_SS + Φ_MS) · E_altitude(h)
+
+3. 三方向环境光传输（无量纲几何传输系数 ψ × 外部 9×1 光谱辐射度 E）:
+   J_env = (E_zenith · ψ_zenith + E_horizon · ψ_horizon) · ambientScale
+         + (E_ground · ψ_ground) · groundBounceScale
+```
+
+各分量的工程边界如下：
+
+1. **双头 `φ_direct_ms` / `φ_indirect_ms` 与近场 `V_near` 混合**：向阳表层（二次散射为主，仍带前向偏置）与云体深部（准各向同性扩散）的角分布形态不同。MLP 同时输出 `phiDirectMs` 与 `phiIndirectMs`，着色时按前 `600 m` 光路（`15 km` 二次分布阴影步进的前 `2/10` 采样段：`(2/10)² × 15 km`）的局部透射率 `V_near = exp(-τ_near)` 插值。即使 `φ` 在空间网格或步进间降频评估，`V_near` 仍能保留近场自阴影边界。
+2. **`Exp3` 硬件解码与白炉上限**：输出层定宽 8 维（前 5 维有效，后 3 维补齐 `CoopVec<half, 8>` 对齐要求），在对数域截断至 `[logitMin, logitMax]` 后经单指令 `exp2` 解码；环境三通道之和超过 `whiteFurnaceCap = 1.05` 时按比例重归一化：
+
+```hlsl
+// Shaders/Modules/NeuralCloudShading.slang
+CloudNeuralMlpOutput decodeCloudNeuralLogits5(
+    float l0, float l1, float l2, float l3, float l4, CloudNeuralOptics optics)
+{
+    CloudNeuralMlpOutput output;
+    output.phiDirectMs   = exp2((clamp(l0, optics.logitMin, optics.logitMax) - optics.expShift) * kCloudNeuralLog2E);
+    output.phiIndirectMs = exp2((clamp(l1, optics.logitMin, optics.logitMax) - optics.expShift) * kCloudNeuralLog2E);
+    output.psiZenith     = exp2((clamp(l2, optics.logitMin, optics.logitMax) - optics.expShift) * kCloudNeuralLog2E);
+    output.psiHorizon    = exp2((clamp(l3, optics.logitMin, optics.logitMax) - optics.expShift) * kCloudNeuralLog2E);
+    output.psiGround     = exp2((clamp(l4, optics.logitMin, optics.logitMax) - optics.expShift) * kCloudNeuralLog2E);
+
+    float psiSum = output.psiZenith + output.psiHorizon + output.psiGround;
+    if (psiSum > optics.whiteFurnaceCap) {
+        float scale = optics.whiteFurnaceCap / psiSum;
+        output.psiZenith  *= scale;
+        output.psiHorizon *= scale;
+        output.psiGround  *= scale;
+    }
+    return output;
+}
+```
+
+3. **`9×1` 光谱环境 LUT（`CloudNeuralEnvironmentLut.slang`）**：外部大气谱（`680 / 550 / 440 nm`）在每帧环境更新时由单个 `[9, 1, 1]` 计算工作组写入 `9×1 RGBA32F` 纹理：
+   - **`texel 0..2` / `3..5`**：太阳与月亮在云底（`h = 0`）、云中（`h = 0.5`）、云顶（`h = 1`）的直接照度，采样点按归一化高度分段线性插值；
+   - **`texel 6..7`**：9 条线程在云层中段高度分工追踪 `64` 条上半球黄金角 Fibonacci 射线（每条 `12` 步气体单散射 + 多散射积分），经 `groupshared` 归约出天顶权重 `w.y` 与地平线权重 `1 - w.y` 的平均天空辐射度；
+   - **`texel 8`**：日月直射与天顶天光共同驱动的 Lambertian 地表反照回弹，乘以地面至云底的 8 步垂直大气透射率。
+
+### 16 维 FP16 输入特征编码
+
+输入层固定为 `16` 维（对齐 `CoopVec<half, 16>`）。为兼顾薄云低光学厚度灵敏度与厚云 FP16 数值安全，所有无界光学厚度均通过 `log2(1 + τ) · ln2` 映射并截断至 `[0, 1.5]`，同时配对 `1 - exp2(-τ · log2(e))` 局部不透明度项：
+
+| 维度 | 表达式 | 物理量 |
+|---|---|---|
+| `f[0]` | `saturate(h)` | 云层内归一化高度 |
+| `f[1], f[2]` | `min(ln(1 + τ_sun) / 6, 1.5)`, `1 - exp(-τ_sun)` | 光源方向总光学厚度（对数压缩）与总不透明度 |
+| `f[3]` | `1 - exp(-τ_near)` | 近场 `600 m` 局部遮挡不透明度 |
+| `f[4], f[5]` | `min(ln(1 + τ_up) / 5, 1.5)`, `1 - exp(-τ_up)` | 向上垂直光学厚度与不透明度 |
+| `f[6], f[7]` | `min(ln(1 + τ_down) / 5, 1.5)`, `1 - exp(-τ_down)` | 向下垂直光学厚度与不透明度 |
+| `f[8]` | `min(ln(1 + clamp(chordKm, 0, 50)) / 4, 1.5)` | 视线穿过云壳的弦长 |
+| `f[9]` | `min(ln(1 + σ_t · H_cloud) / 6, 1.5)` | 局部消光系数与云层厚度乘积 |
+| `f[10], f[11]` | `μ = dot(V, L)`, `max(μ, 0)⁴` | 散射角余弦与前向散射峰高次项 |
+| `f[12..14]` | `sinSunElev`, `sinViewElev`, `cosRelAzimuth` | 光源仰角、视线仰角与水平相对方位角余弦 |
+| `f[15]` | `1 - exp(-σ_t · Δs)` | 当前积分步长不透明度 |
+
+## 二、离线 768-Bounce 无偏蒙特卡洛与自描述 Pareto 资产
+
+当 `ω₀ = 0.999` 且垂直光学厚度达到 `100` 以上时，十几阶弹射截断会丢弃大量高阶散射能量，导致厚云底部偏暗、白炉积分低于理论值。`Tools/CloudNeural/GenerateCloudDataset.cu` 在 CUDA（`sm_120`）上针对 `128×64×128` 异质 3D 云体实现了加速无偏路径追踪器，共在 `60` 个程序化 3D 云场（覆盖晴空积云、积雨云砧 `σ_t · H ∈ [35, 200]`、层积云、薄卷碎云 `σ_t · H ∈ [0.2, 6]`、厚阴天层云 `σ_t · H ∈ [10, 200]` 及 6 面开放的 3D Voxel Hero 云体）上按 `12,800` 分层查询/场 × `1,024` 路径/查询采样 **`768,000` 条真值记录**（`"MCSD"` v1 二进制，96 B/条；全集白炉均值 `mean(ψ_sum) = 0.97567`、峰值 `0.9990`，`log1p(φ_ms)` 折半噪声底 `0.00449`）。
+
+### 1. `16×8×16` Local-Majorant DDA 与 Woodcock / Ratio Tracking
+
+在高度异质的积云场中，若直接使用全局峰值消光系数跑 Woodcock Delta Tracking，云外与薄云边缘会产生大量无效虚拟碰撞（Null Collisions）。`GenerateCloudDataset.cu` 将体积划分为 `16×8×16`（每格 `8³` 纹素）的局部主密度（Local-Majorant）3D DDA 网格，并在以下三处处理了无偏性与方差边界：
+
+- **三线性插值凸包主密度上界（`buildMajorantGridKernel`）**：硬件 `tex3D<float>` 会跨相邻纹素做三线性滤波，单纯对格内 `8³` 纹素取最大值可能在格界附近违背 `σ(x) <= σ_maj` 的无偏前提。构建内核因此对每格向外扩展 1 纹素 Halo（扫描 `10×10×10` 邻域，水平壳层周期折叠、Voxel 模式边界钳制）并乘以 `1.002f` 舍入安全系数，严格覆盖硬件 9-bit 定点插值权重凸包。
+- **分段指数无记忆跨格步进（`ddaDeltaTrack` & `ddaRatioTrackTransmittance`）**：沿 Amanatides-Woo 3D DDA 逐格推进，`sigMaj <= 1e-7f` 的空宏格直接跳至 `t = tCellExit`（0 次 `tex3D` 采样、0 次 RNG 调用）；非空宏格内采样指数自由程 `dt = -logf(u) / sigMaj`，若 `t + dt >= tCellExit` 则利用指数分布的无记忆性在格界截断并步入下一宏格重采样。实碰撞点的太阳阴影次事件估计（NEE）采用连续权重的 Ratio Tracking `tr *= max(0, 1 - sig / sigMaj)`，在 `tr < 1e-4f` 时辅以 `p = 0.5` 无偏轮盘赌提前终止。
+- **零萤火虫物理吸收轮盘赌（`traceCloudQueriesKernel`）**：单条逆向随机游走同时积分太阳高阶多散射 `Φ_MS`（`bounce >= 1`，即散射阶数 `k >= 2` 时的内部碰撞 NEE）与环境传输 `Ψ`（路径逃逸出云域时按 `curDir.y` 投射至天顶、地平线与地面）。前 15 次弹射执行确定性反照率衰减 `beta *= ω₀` 以消除低阶吸收方差；第 `16..768` 次弹射令俄罗斯轮盘赌存活概率恰好等于物理反照率 `q = ω₀`，使存活路径吞吐量 `beta / q == beta` 恒定不放大（始终 `<= ω₀^15 ≈ 0.985`），无高阶权重尖峰（Fireflies），且单路径白炉上界严格受限于 `ω₀`：
+
+```cpp
+// Tools/CloudNeural/GenerateCloudDataset.cu (16x8x16 DDA Woodcock / Ratio Tracking 与 768-Bounce 主循环节选)
+// 1. Amanatides-Woo 3D DDA 宏格内 Woodcock Delta Tracking（Ratio Tracking 同构，将二值碰撞替换为 tr *= 1 - sig/sigMaj）
+float tCellExit = fminf(tMax, fminf(tMaxX, fminf(tMaxY, tMaxZ)));
+float sigMaj = majorant[(wz * kGridY + iy) * kGridX + wx] * sc.sigmaPeakPerKm; // 10^3 凸包最大值 * 1.002f
+if (sigMaj > 1e-7f && tCellExit > t) {
+    while (true) {
+        float dt = -logf(fmaxf(1.0f - rng.nextFloat(), 1e-7f)) / sigMaj;
+        if (t + dt >= tCellExit) break; // 格界截断：利用指数分布无记忆性切入下一 DDA 宏格
+        t += dt;
+        float3 cand = posKm + dir * t;
+        if (rng.nextFloat() * sigMaj < sampleSigmaTPerKm(volTex, sc, cand)) {
+            hitPosKm = cand;
+            return true;                // 发生真实散射碰撞
+        }
+    }
+}
+t = tCellExit; // 空宏格或格内未碰撞：一步跳过整个 8^3 宏格并推进最小轴 (tMaxX / tMaxY / tMaxZ)
+
+// 2. 逆向路径追踪：单次游走同时无偏估计 Φ_MS (k >= 2 太阳 NEE) 与三方向环境传输 Ψ
+float3 curPos = posKm, curDir = sampleCloudPhaseDir(viewDir, rng); // 精确 3-Lobe Mie+HG 逆 CDF 采样
+float beta = omega0;
+for (int bounce = 1; bounce <= maxBounces; ++bounce) { // maxBounces = 768, rrStart = 16
+    float3 hitPos;
+    if (!ddaDeltaTrack(volTex, majorant, sc, curPos, curDir, mcMaxSegKm, rng, hitPos)) {
+        if (curDir.y >= 0.0f) {
+            sumPsiZenith  += double(beta * curDir.y);
+            sumPsiHorizon += double(beta * (1.0f - curDir.y));
+        } else {
+            sumPsiGround  += double(beta);
+        }
+        break;
+    }
+    float sunTrans = ddaRatioTrackTransmittance(volTex, majorant, sc, hitPos, sunDir, kCloudShadowLengthKm, rng);
+    if (sunTrans > 0.0f)
+        pathPhiMs += double(beta * omega0 * evalCloudPhase(dot3(curDir, sunDir)) * sunTrans);
+
+    if (bounce == maxBounces) break;
+    if (bounce < rrStart) {
+        beta *= omega0;                 // 低阶弹射确定性衰减（零吸收方差）
+    } else if (rng.nextFloat() >= omega0) {
+        break;                          // 物理液滴吸收 RR (q = omega0)：存活权重 beta 不放大，零萤火虫噪点
+    }
+    curPos = hitPos;
+    curDir = sampleCloudPhaseDir(curDir, rng);
+}
+```
+
+### 2. QAT 微调、自描述 `.mcncloud.bin` v2 与三档 Pareto 精度
+
+`Tools/CloudNeural/TrainCloudNeuralShading.py` 执行 75 轮 FP32 训练 + 15 轮 FP16 量化感知微调（QAT，AdamW 余弦退火 `3e-3 → 1e-5`，batch size `4096`），联合优化双头 `log1p` MSE、三方向环境传输损失、随机物理天空合成 HDR 损失（正午/黄金时刻/暮光/阴天/月夜/白炉）与白炉正则项，导出 `.mcncloud.bin` v2 二进制文件：
+
+```text
+.mcncloud.bin v2 文件结构（128 B 64-byte 对齐头 + 逐层张量记录）:
+├─ [0..31]   CloudNeuralMlpFileHeader  (magic="MCLD", version=2, in=16, H∈{16,32,48,64}, L∈[1..6], out=8)
+├─ [32..127] CloudNeuralMlpMetadataV2  (expShift=3.0, logit[-12,8], whiteFurnaceCap=1.05, ω₀=0.999,
+│                                       3-lobe phaseWeights/phaseG, microphysicsTag="water_cumulus_mie3")
+└─ [128..]   Layer Records             (16 B LayerHeader + 行主序 FP32 weights/biases，加载期校验全值在 IEEE FP16 范围内)
+```
+
+由于微物理相函数参数、解码区间与 `microphysicsTag` 直接固化在 96 字节的 `CloudNeuralMlpMetadataV2` 扩展头中，运行时解析单散射与神经多散射始终读取同一份资产的光学常数；替换冰晶卷云或气溶胶模型无需重编 Shader。
+
+在未参与训练的 6 个独立验证云场（`scenes [54..59]`，每类原型各 1 个，共 `76,800` 查询）上，三档内置 Pareto 模型的实测参数如下：
+
+#### 模型规模与单次推理算力
+
+| 档位 | 拓扑 | 参数量 | FP16 体积 | v2 文件 | CoopVec MatMul / MACs |
+|---|---|---:|---:|---:|---:|
+| **Performance** | `2×16` | `680` | `1.33 KiB` | `2,896 B` | `3 / 640` |
+| **Balanced**（默认） | `2×32` | `1,864` | `3.64 KiB` | `7,632 B` | `3 / 1,792` |
+| **Quality** | `4×64` | `14,088` | `27.52 KiB` | `56,560 B` | `5 / 13,824` |
+
+#### 各云型未见集 HDR PSNR（CoopVec FP16）
+
+| 档位 | 综合 HDR | 晴空积云 | 积雨/云砧 | 层积云 | 薄卷云 | 厚阴天 | 3D Voxel |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Perf** `2×16` | `41.08 dB` | `46.85 dB` | `40.40 dB` | `42.98 dB` | `46.96 dB` | `40.72 dB` | `36.19 dB` |
+| **Balanced** `2×32` | `41.75 dB` | `49.10 dB` | `40.98 dB` | `44.69 dB` | `48.64 dB` | `42.02 dB` | `36.31 dB` |
+| **Quality** `4×64` | `43.01 dB` | `49.89 dB` | `41.87 dB` | `46.52 dB` | `50.73 dB` | `44.32 dB` | `37.38 dB` |
+
+分通道指标上，三档模型的 `Φ_MS` PSNR 分别为 `26.73 / 27.71 / 29.39 dB`，`Ψ` 环境传输 PSNR 为 `30.54 / 30.89 / 32.48 dB`；15 轮 QAT 微调使 CoopVec FP16 相对 FP32 的 PSNR 差值保持在 `±0.004 dB` 以内（`+0.0037 / -0.0019 / +0.0022 dB`），`Balanced` 与 `Quality` 档白炉最大值为 `1.0442` 与 `1.0207`（超出 `1.05` 比例均为 `0.0000%`）。
+
+下图按对数开销横轴（越左开销越低）与未见集 PSNR 纵轴（越高精度越优）绘制了 EVNCS 的帕累托前沿包络线与甜点象限，支持在 **实机整帧耗时前沿（RTX 5060 ms）** 与 **单次推理算力及各云型前沿（MACs）** 两个视角间切换，点击上方分类图例可单独高亮对应配置族：
+
+<ParetoFrontierChart client:visible />
+
+## 三、Vulkan 1.4 双推理后端：128 B 绑定契约、CoopVec 与 Packed-FP16
+
+`CloudNeuralResources.cpp` 按设备规范路径缓存 `.mcncloud.bin`，加载时同时构建 `VK_NV_cooperative_vector` 与 Portable Packed-FP16 两套权重缓冲，并为每个有效后端上传一块 **128 字节的 `GPUCloudNeuralBindings` 设备静态描述符块**。`VolumetricCloudView`、`SkyView`、`IBL` 与 `ScenePathTrace` 只需传入单个 Bindless 缓冲索引即可读取一致的层偏移与微物理元数据：
+
+```cpp
+// Source/Runtime/Render/Environment/CloudNeuralResources.h
+struct alignas(16) GPUCloudNeuralBindings {
+    std::array<uint32_t, 4> weightOffsets0{};  //   0: layers 0..3 权重字节偏移 (64 B 对齐)
+    std::array<uint32_t, 4> weightOffsets1{};  //  16: layers 4..7 权重字节偏移
+    std::array<uint32_t, 4> biasOffsets0{};    //  32: layers 0..3 偏置字节偏移 (16 B 对齐)
+    std::array<uint32_t, 4> biasOffsets1{};    //  48: layers 4..7 偏置字节偏移
+    std::array<float, 4> phaseWeightsAlbedo{}; //  64: xyz = phaseWeights[0..2], w = singleScatteringAlbedo
+    std::array<float, 4> phaseGAndCap{};       //  80: xyz = phaseG[0..2], w = whiteFurnaceCap
+    std::array<float, 4> decodeParams{};       //  96: x = expShift, y = logitMin, z = logitMax, w = 0
+    std::array<uint32_t, 4> bufferAndDims{};   // 112: x = weightBuffer bindless index, y = H, z = L, w = flags
+};
+static_assert(sizeof(GPUCloudNeuralBindings) == 128);
+```
+
+### 1. `VK_NV_cooperative_vector` 宿主转换与 Blackwell SPIR-V 栈溢写规避
+
+在支持 `cooperativeVector` 的设备上，`buildCoopVecBackend` 对每一层执行两次 `vkConvertCooperativeVectorMatrixNV` 调用：首次以 `dstData.hostAddress = nullptr` 查询硬件重排后的字节长度，二次调用将行主序 FP32 矩阵转为 FP16 `INFERENCING_OPTIMAL_NV` 布局写入 64 字节对齐临时缓冲，最终附加 `BufferUsageBits::ShaderDeviceAddress` 上传并校验设备虚拟地址低 6 位为 `0`：
+
+```cpp
+// Source/Runtime/Render/Environment/CloudNeuralResources.cpp (buildCoopVecBackend 核心流程)
+VkConvertCooperativeVectorMatrixInfoNV info{
+    .sType            = VK_STRUCTURE_TYPE_CONVERT_COOPERATIVE_VECTOR_MATRIX_INFO_NV,
+    .srcSize          = layer.weights.size() * sizeof(float),
+    .srcData          = {.hostAddress = layer.weights.data()},
+    .pDstSize         = &dstSize,
+    .dstData          = {.hostAddress = nullptr}, // Pass 1: 查询硬件最优布局尺寸
+    .srcComponentType = VK_COMPONENT_TYPE_FLOAT32_KHR,
+    .dstComponentType = VK_COMPONENT_TYPE_FLOAT16_KHR,
+    .numRows          = layer.outDim,
+    .numColumns       = layer.inDim,
+    .srcLayout        = VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_ROW_MAJOR_NV,
+    .srcStride        = layer.inDim * sizeof(float),
+    .dstLayout        = VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_INFERENCING_OPTIMAL_NV,
+};
+native.functions->vkConvertCooperativeVectorMatrixNV(native.device, &info);
+// Pass 2: 写入 64 B 对齐主机指针，层权重按 64 B 对齐、偏置按 16 B FP16 对齐拼入设备缓冲
+```
+
+接入 Vulkan 1.4 RHI 与 Blackwell 驱动时还需要处理两项底层约束：
+- **Vulkan 1.2 内存模型前置门控**：Slang 编译 `spvCooperativeVectorNV` 时会发射 `OpCapability VulkanMemoryModel` 与 `OpMemoryModel PhysicalStorageBuffer64 Vulkan`。`VulkanDeviceFeatureCatalog` 因此将 `vulkanMemoryModel` 作为前置特性，仅在其启用时才打开 `cooperativeVector` 与 `vulkanMemoryModelDeviceScope`；`NativeShaderWarmup` 在预热阶段扫描 SPIR-V 能力头，在不支持该扩展的设备上直接跳过变体编译。
+- **纯 SSA 零向量构造与常量下标提取**：Slang 编译 `CoopVec<half, H>` 时，若通过辅助函数返回全零向量用于 ReLU `max(x, zeroH)`，后端会生成 `SPV_EXT_replicated_composites` 或 `Function` 作用域的 `OpVariable<OpTypeVectorIdEXT>` 栈分配；若在 `[unroll]` 循环内索引 `outVec[i]`，同样会触发 `CoopVec<half, 8>` 局部内存溢写。`evaluateCloudNeuralMlp` 因此在函数体内按元素字面量内联构造 `zeroH`（纯 SSA `OpCompositeConstruct`），并以静态下标直接读取 `outVec[0..4]`：
+
+```hlsl
+// Shaders/Modules/NeuralCloudShading.slang (METALLIC_CLOUD_NEURAL_COOPVEC == 1, 默认 2×32 路径)
+half z0 = half(0.0h);
+CoopVec<half, 32> zeroH = CoopVec<half, 32>(
+    z0, z0, z0, z0, z0, z0, z0, z0, z0, z0, z0, z0, z0, z0, z0, z0,
+    z0, z0, z0, z0, z0, z0, z0, z0, z0, z0, z0, z0, z0, z0, z0, z0);
+
+CoopVec<half, 32> h0 = max(coopVecMatMulAdd<half, 32>(
+    inputVec, CoopVecComponentType::Float16,
+    weightBuffer, int(weightOffsets0.x), CoopVecComponentType::Float16,
+    weightBuffer, int(biasOffsets0.x),   CoopVecComponentType::Float16,
+    CoopVecMatrixLayout::InferencingOptimal, false, 0), zeroH);
+
+CoopVec<half, 32> h1 = max(coopVecMatMulAdd<half, 32>(
+    h0, CoopVecComponentType::Float16,
+    weightBuffer, int(weightOffsets0.y), CoopVecComponentType::Float16,
+    weightBuffer, int(biasOffsets0.y),   CoopVecComponentType::Float16,
+    CoopVecMatrixLayout::InferencingOptimal, false, 0), zeroH);
+
+CoopVec<half, 8> outVec = coopVecMatMulAdd<half, 8>(
+    h1, CoopVecComponentType::Float16,
+    weightBuffer, int(weightOffsets0.z), CoopVecComponentType::Float16,
+    weightBuffer, int(biasOffsets0.z),   CoopVecComponentType::Float16,
+    CoopVecMatrixLayout::InferencingOptimal, false, 0);
+
+return decodeCloudNeuralLogits5(
+    float(outVec[0]), float(outVec[1]), float(outVec[2]), float(outVec[3]), float(outVec[4]), optics);
+```
+
+### 2. Portable Packed-FP16 后端与 `128×32×128` 远场光学厚度缓存
+
+当 `METALLIC_CLOUD_NEURAL_COOPVEC == 0` 时，推理内核使用两个 `half2[H/2]` 乒乓数组（`H = 32` 仅 `128 B` 寄存器占用），隐藏层按 4 行输出为一组复用输入激活，每次调用 `ByteAddressBuffer.Load4` 读取 `16 B`（8 个打包 FP16 权重），通过 `bit_cast<half2>` 直接发射原生 `HFMA2` 指令，不依赖 `StorageBuffer16BitAccess` 或 `Int16` 特性；在 RTX 5060 上相比标量 FP32/FP16 实现提速 **`15.3×`**：
+
+```hlsl
+// Shaders/Modules/NeuralCloudShading.slang (METALLIC_CLOUD_NEURAL_COOPVEC == 0)
+half2 mad8CloudNeuralHalf2(uint4 packedWeights, half2 x0, half2 x1, half2 x2, half2 x3, half2 acc)
+{
+    acc = mad(bit_cast<half2>(packedWeights.x), x0, acc);
+    acc = mad(bit_cast<half2>(packedWeights.y), x1, acc);
+    acc = mad(bit_cast<half2>(packedWeights.z), x2, acc);
+    acc = mad(bit_cast<half2>(packedWeights.w), x3, acc);
+    return acc;
+}
+```
+
+为降低 16 维特征中 `(tauSun, tauUp, tauDown)` 的采样成本，`VolumetricCloudViewFarShadow.slang` 在相机周围 `±32 km` 维护一张分 4 相位刷新的 `128×32×128 RGBA16F` 体积纹理（`FarShadowCache`）。每个 `[8, 32, 1]` 工作组共享一次 2D Pattern 读取，在 `groupshared` 中做 32 层垂直列前缀和，单次写入 `(sunFarTau, moonFarTau, tauUp, tauDown)`；采样点只需 1 次硬件 3D 三线性读取即可获取远场阴影尾项与上下光学厚度。
+
+## 四、分辨率解耦：`160×90×64 RGBA16F` 稀疏 Froxel EVNCS
+
+在 Per-Sample 逐样本模式下，结合 `FarShadowCache`、Horizon-First 透射率早退与 Stride-2 多散射缓存，RTX 5060 在 720p 下为 `431–448 FPS`、1080p 下为 `244–257 FPS`。但逐样本模式的 MLP 评估次数正比于有效屏幕像素数 `O(W × H)`；升至 4K（`3840×2160`）并启用 5 层矩阵乘的 `4×64` Quality 档（`13,824` MACs/次）时，像素级重复推理开销会线性放大 4 倍。
+
+由于消光细节 `σ_t` 与前向单散射 `Φ_SS` 属于空间高频分量，而多次散射 `Φ_MS` 与环境传输 `J_env` 属于各向异性扩散后的低频场，`VolumetricCloudFroxel.slang` 与 `VolumetricCloudFroxelShade.slang` 将神经推理剥离到固定 **`160×90×64`**（上限 `kCloudFroxelMaxCount = 921,600` 体素）的视图空间稀疏 Froxel 网格中：
+
+- **显存布局**：`froxelRaw` 与乒乓 `froxelHistory` 各为 `160×90×64 RGBA16F`（`7.03 MiB`/张，`.rgb` 存预缩放后的 `J_ms + J_env`，`.a` 存主光源透射率 `vDominant`）；每列区间 `froxelRange` 为 `160×90 RG32F`（`112.5 KiB`）；64 层占用位掩码 `froxelRawOcc` / `froxelDilatedOcc` 各为 `160×90 RG32U`（`112.5 KiB`，每列 `uint2` 恰好 64 bit 对应 64 个深度切片）；紧凑队列 `activeFroxels` 为 `3.52 MiB`（首元素存原子计数，后续每项打包 24-bit 坐标 `x | (y << 8) | (z << 16)`）。
+
+```text
+F0a [1,1,64]   cloudFroxelRangeAndOccMain  → 求每列云壳 [tMin, tMax] + 保守密度剔除 + uint2 64-bit Z±1 膨胀
+      ↓
+F0b [8,8,1]    cloudFroxelCompactMain      → 3×3 XY 位或膨胀 + groupshared 前缀和 + firstbitlow 压缩 → IndirectArgs
+      ↓
+F1  [64,1,1]   cloudFroxelShadeMain (Indirect) → 仅对活跃与 1-Voxel Halo 体素评估 MLP，写入 (J_ms + J_env, vDominant)
+      ↓
+F2  [4,4,4]    cloudFroxelTemporalMain     → Halton 子体素抖动 + 随风重投影 (world - windDelta) + 活跃邻域 7-tap 裁剪
+      ↓
+Raymarch       VolumetricCloudView (MODE=2) → 编译期裁除 MLP/阴影循环；全分辨率步进 + 单次 3D 查表 + 解析单散射
+```
+
+### 1. 64-bit 位掩码三维膨胀与无分支稀疏压缩（`F0a` / `F0b`）
+
+`F0a` 每个工作组处理 1 列上的全部 64 个深度切片（`[1, 1, 64]`）：先用 2D Pattern 与高度 Profile 上界拒绝空切片（并临时置零只会降低密度的 Nubis 细节侵蚀权重以保证保守性），通过 `InterlockedOr` 汇总出 64-bit 占用掩码 `uint2 m`，写出前在 64-bit 字内完成 Z 轴 `±1` 位移膨胀。
+
+`F0b`（`[8, 8, 1]`）在 `160×90` 列网格上做 `3×3` 邻域按位或膨胀（注意 `90 % 8 != 0`，代码将边界判断收敛在读写分支内，确保全部 64 条线程一致到达每个 `GroupMemoryBarrierWithGroupSync()`），随后用 `countbits` + 6 轮共享内存前缀和 + `firstbitlow` 位扫描把所有置位体素一次性压入 `activeFroxels` 并更新 `froxelIndirectArgs`：
+
+```hlsl
+// Shaders/Features/Environment/VolumetricCloudFroxel.slang (F0a Z 膨胀 + F0b 前缀和压缩节选)
+// --- F0a: 跨 uint2 双字的 64-bit Z 轴 ±1 膨胀 ---
+uint2 m      = uint2(sColOcc[0], sColOcc[1]);
+uint2 shUp   = uint2(m.x << 1u, (m.y << 1u) | (m.x >> 31u));
+uint2 shDown = uint2((m.x >> 1u) | (m.y << 31u), m.y >> 1u);
+resolveUniform(p.writeFroxelRawOcc)[col] = m | shUp | shDown;
+
+// --- F0b: 64-lane 共享内存前缀和 + 单次原子分配 + Kernighan 位扫描写出 ---
+uint count = inBounds ? (countbits(dilated.x) + countbits(dilated.y)) : 0u;
+sCompactPrefix[groupIndex] = count;
+GroupMemoryBarrierWithGroupSync();
+[unroll]
+for (uint stride = 1u; stride < 64u; stride <<= 1u) {
+    uint addend = (groupIndex >= stride) ? sCompactPrefix[groupIndex - stride] : 0u;
+    GroupMemoryBarrierWithGroupSync();
+    sCompactPrefix[groupIndex] += addend;
+    GroupMemoryBarrierWithGroupSync();
+}
+if (groupIndex == 63u && sCompactPrefix[63] > 0u) {
+    uint groupTotal = sCompactPrefix[63], base = 0u;
+    InterlockedAdd(resolveUniform(p.activeFroxels)[0], groupTotal, base);
+    uint endClamped = min(base + groupTotal, kCloudFroxelMaxCount);
+    InterlockedMax(resolveUniform(p.froxelIndirectArgs)[0], (endClamped + 63u) >> 6u);
+    sCompactGroupBase = base;
+}
+GroupMemoryBarrierWithGroupSync();
+
+if (inBounds && count > 0u) {
+    uint outBase = sCompactGroupBase + (sCompactPrefix[groupIndex] - count);
+    uint colPacked = (col.x & 0xffu) | ((col.y & 0xffu) << 8u), emitted = 0u, lo = dilated.x;
+    while (lo != 0u) {
+        uint fz = firstbitlow(lo);
+        lo &= (lo - 1u);
+        if (outBase + emitted < kCloudFroxelMaxCount)
+            activeBuf[1u + outBase + emitted] = colPacked | (fz << 16u);
+        ++emitted;
+    }
+    // dilated.y (切片 32..63) 同理加上 32u 偏移写出
+}
+```
+
+### 2. Halo 分布兜底与全分辨率 `MODE=2` 查表合成
+
+在间接派发的 `F1`（`VolumetricCloudFroxelShade.slang`）与全分辨率消费者 `VolumetricCloudView.slang`（`METALLIC_CLOUD_SHADING_MODE == 2`）之间，有四项精度对齐措施确保了 **`54.80 dB` 的天空一致性**：
+
+- **Halo 名义消光与曝光预缩放**：1 体素膨胀包络（Halo）处的真实云密度可能为 `0`，直接编码进 `f[9]` / `f[15]` 会落出训练分布并在三线性插值边缘产生暗环。`F1` 使用 `featureSigmaT = max(localExt, nominalEdgeExt)` 钳制输入特征，并按太阳/月亮仰角计算的 `computeFroxelRadianceScale` 将辐射度缩放后再写入 `RGBA16F`，避免昼夜跨度下的半精度上溢或下溢；
+- **次光源阈值剪枝**：当次要天体峰值照度低于主天体的 `0.01%` 时，`resolveCloudFroxelCelestialRoles` 跳过第 2 次 MLP 调用（白天省去月亮推理，晨昏双光源阶段仍保持 `> 80 dB` 一致性）；
+- **球壳深度对齐与地平线 UV 吸附**：`MODE == 2` 步进前先求未受地形深度截断的完整球壳区间 `[shellTMinKm, shellTMaxKm]`，保证前景地形前方的 Z 切片与 `F0a` 世界空间严格对齐；同时每条射线在循环外调用一次 `snapCloudFroxelScreenUV` 检查周围 `2×2` Froxel 列，将跨越地平线边界的采样 UV 吸附至有效天空纹素，防止硬件三线性滤波混入无效地面列的零值；
+- **编译期死代码剥离**：`METALLIC_CLOUD_SHADING_MODE == 2` 直接在预处理阶段裁掉 `NeuralCloudShading`、阴影射线步进与 Voxel 分支，内层循环仅保留高频消光采样、1 次 3D 纹理读取与主光源解析单散射合成：
+
+```hlsl
+// Shaders/Features/Environment/VolumetricCloudView.slang (METALLIC_CLOUD_SHADING_MODE == 2)
+float2 froxelUV = snapCloudFroxelScreenUV(
+    resolveUniform(p.froxelRange), p.froxelGridDims.xy, froxelScreenUV);
+float froxelInvSpanKm = rcp(max(shellTMaxKm - shellTMinKm, 1e-4f));
+
+// ... 视线步进循环内，仅在 extinction > 0 时采样 Froxel 并叠加解析主光源单散射：
+if (extinction > 0.0f) {
+    float zNorm = clamp((tKm - shellTMinKm) * froxelInvSpanKm, kFroxelHalfZ, 1.0f - kFroxelHalfZ);
+    float4 frox = resolveUniform(p.froxelHistory).SampleLevel(
+        resolveUniform(p.froxelSampler), float3(froxelUV, zNorm), 0.0f);
+
+    float3 sourceRadiance = frox.rgb * p.froxelInvRadianceScale; // 还原低频 (J_ms + J_env)
+    if (hasDominant) {
+        float h = saturate(cloudNormalizedHeight(a, positionKm));
+        float3 domIllum = interpolateCloudNeuralIlluminance(domBase, domMid, domTop, h);
+        float domVsm = domShadow.visibility(tKm);
+        sourceRadiance += (domVsm * frox.a * domPhaseAlbedo) * domIllum; // frox.a = vDominant
+    }
+
+    float stepTransmittance = cloudNeuralTransmittance(extinction * segmentMeters);
+    float stepWeight = result.transmittance * (1.0f - stepTransmittance);
+    result.luminance += stepWeight * sourceRadiance;
+    result.depthWeightedSum += sampleMeters * stepWeight;
+    result.depthWeightsSum += stepWeight;
+    result.transmittance *= stepTransmittance;
+}
+```
+
+RTX 5060 实测结果：
+- **`F0a`–`F2` 完整 Froxel 构建耗时 `0.65 ms`**，从 720p 到 4K 分辨率保持 `O(1)` 不变；
+- **4K 原生分辨率 + `4×64` Quality 档稳定在 `98 FPS`**；
+- **720p + `2×32` Portable 档达到 `407 FPS`**，通过 `27/27 × 2` 轮 Vulkan Validation 重复测试。
+
+## 五、动态风三层频域解耦与环境预计算提速
+
+云层主着色开销压低后，开启 `wind = 10 m/s` 动态风场会暴露出环境子系统的耦合开销：优化前每帧风场平流都会递增环境修订号，触发 `512×256` 全局云影与天空 GGX IBL 全量重算，导致 RTX 5060 在 720p 下的整帧时间升至 **`11.51 ms`**。
+
+`EnvironmentLightingSubsystem` 与 `EnvironmentPrefilter.slang` 对此做了两项拆分：
+
+1. **硬件三线性 GGX IBL 预滤波（`5.48 → 1.67 ms`，`3.29×`）**：
+   - 将 `EnvironmentPrefilter.slang` 中每样本 8 次软件 `Texture2D.Load` 插值改为计算单次 Mip 后的硬件三线性 `SampleLevel`；
+   - `Specular Layer 0` 走单采样直通快速路径，并支持按粗糙度 Z 层区间分片派发，相对软件参考保持 **`74.4 dB` PSNR**。
+2. **三层动态风频域切片（`11.51 → 2.35 ms`，`-124 MiB` VRAM）**：
+   - **Tier 1 · `448 B` HostUpload 参数环**：设立 16 槽位常量环，亚阈值风场步进仅在 GPU 侧原地更新 `cloudAdvection` 偏移，0 Compute 派发，不改动在途帧已发布的不可变句柄；
+   - **Tier 2 · `25 m` 漂移阈值 4 相位 `CloudShadow` 切片**：`CloudShadow.slang` 解析打包行带（`rowOffset | rowCount << 16`），分 4 帧轮转刷新 `512×256 RGBA32F` 云影，并前置跳过非活跃光照瓦片与云壳高度带外样本；
+   - **Tier 3 · `125 m` 漂移阈值 5 相位 GGX IBL 切片**：将粗糙度层拆入 5 帧渐进更新，由双槽完备后备池切换；仅当风场单步跳变 `>= 500 m` 时回退为单帧同步重建。同时对启用独立视图云的 `VolumetricCloudViewPass` 与延迟通道设置 `needAerialBuffer = false`，省去未消费的空气透视缓冲分配，降低 **`124 MiB` 显存占用**（RHI 全套验证 `0` VUIDs）。
+
+以下两张图表记录了 RTX 5060 在 `10 m/s` 动态风下的整帧耗时与单阶段拆分耗时（首图支持切换 `60 / 120 / 240 fps` 帧预算线）：
+
+<FrameTimeChart
+  client:visible
+  title="动态风场景（wind = 10 m/s）整帧 GPU 耗时对比"
+  caption="NVIDIA GeForce RTX 5060 · 3 层动态风频域解耦 + EVNCS（-124 MiB VRAM，0 VUIDs）"
+  targets={[60, 120, 240]}
+  data={windBenchmarks}
+/>
+
+<FrameTimeChart
+  client:visible
+  title="环境预计算与稀疏 Froxel 构建阶段耗时拆解"
+  caption="NVIDIA GeForce RTX 5060 · 单阶段 GPU 实测（Froxel 构建在 720p–4K 下恒定 O(1)）"
+  targets={[]}
+  data={stageCostBenchmarks}
+/>
+
+## 六、实机交互对比：Analytical 3-Octave vs EVNCS 与 4K Froxel 保真度
+
+以下两组图像均基于最新 `modernization` 分支编译的 `LookDev`（`--case` / `--debug-bundle` 离线诊断模式），在 **NVIDIA GeForce RTX 5070 Ti** 上对 `Ancient Rift Valley 4×4` 峡谷场景以同一机位、固定曝光（`EV100 = 11.4`，关闭自动曝光与 DLSS 超分）连续预热 48 帧收敛后 1:1 像素对齐导出。场景设定为 `3.8°` 日落黄金时刻侧逆光、云层高度 `1.5–5.5 km`、红砂岩地表反照率 `(0.45, 0.23, 0.13)`。
+
+### 1. 1080p 黄金时刻厚积云：Analytical 3-Octave vs EVNCS Quality（`4×64`）
+
+<ImageCompare
+  client:visible
+  before="/images/metallic/evncs-article/analytic_sunset_1080.jpg"
+  after="/images/metallic/evncs-article/evncs_sunset_1080.jpg"
+  beforeLabel="Analytical (3-Octave Approximation)"
+  afterLabel="EVNCS Quality (4×64 · 768-Bounce Neural)"
+  alt="1080p 黄金时刻厚积云实机对比：Analytical 3-Octave 与 EVNCS 4x64 神经多散射"
+/>
+
+两组画面的全图差异为 **`29.52 dB` PSNR**（天空云域 ROI 为 **`28.59 dB`**，99 分位色差 `29 / 255`）。拖动滑块可以观察到三处由底层物理模型差异直接导致的视觉变化：
+
+- **高度分层直射照度（`texel 0..2`）vs 地表单一太阳照度**：`Analytical` 路径对整段云柱统一乘算地表高度处的太阳照度（`cloudAtmosphereLightIlluminanceOnGround`），`3.8°` 掠射角下穿过近地面浓密气溶胶层的红橙色衰减光将 `5.5 km` 高空云顶也一并染成了偏暗的鲑鱼粉色；`EVNCS` 按归一化高度在云底（`1.5 km`）、云中（`3.5 km`）与云顶（`5.5 km`）三档光谱照度间插值，高耸云顶保留了清亮的高空金白日照，向云底自然过渡为深层大气消光；
+- **天顶冷光（`ψ_zenith`）与暮光/砂岩地表回弹（`ψ_horizon` + `ψ_ground`）的垂直色温分离**：观察画面中上部的背光云隙与阴影褶皱——`EVNCS` 通过 `9×1` 环境 LUT 将上半球天顶的冷蓝散射天光渗透进云体上层暗部，同时在右侧低空厚云底部承接暖橙色地平线暮光与峡谷红砂岩回弹，消除了单一各向同性环境光（`cloudDistantSkyLuminance`）带来的全屏同色平涂感；
+- **厚云内部多散射层次（`Φ_MS`）**：在右侧岩峰上方的厚积云带内，768-Bounce 双头多散射维持了柔和的内部透光梯度，避免了低阶指数近似在厚光学深度区的对比度塌缩。
+
+### 2. 原生 4K（`3840×2160`）1:1 局部放大：Per-Sample EVNCS vs 解耦 Froxel `160×90×64`
+
+为直接检验稀疏 Froxel 解耦在高频云缘与复杂地形剪影交界处的像素级表现，下图从 `3840×2160` 原生 4K 输出帧中对峡谷尖峰鞍部与右侧暮光云带做 **1:1 像素无缩放裁切（`1920×1080` ROI）**：
+
+<ImageCompare
+  client:visible
+  before="/images/metallic/evncs-article/persample_4k_roi.jpg"
+  after="/images/metallic/evncs-article/froxel_4k_roi.jpg"
+  beforeLabel="4K Per-Sample EVNCS (CloudView 6.46 ms)"
+  afterLabel="4K Froxel 160×90×64 (CloudView 3.04 ms · Build 0.57 ms)"
+  alt="原生 4K 1:1 像素局部裁切对比：Per-Sample 逐样本 EVNCS 与 160x90x64 稀疏 Froxel 解耦"
+/>
+
+- **全图与剪影边界保真度**：在 `3840×2160` 4K 全图上，`Froxel` 模式相对 `Per-Sample` 逐样本参考达到 **`49.90 dB` PSNR**（天空云域 **`50.18 dB`**，全图平均绝对误差仅 `0.37 / 255`；上方地平线剪影 1:1 放大裁切区为 **`46.73 dB`**）。沿红砂岩尖峰与云层交界边缘拖动滑块可以看到，由于 `MODE == 2` 保持解析主光源单散射与全分辨率消光步进，并配合球壳深度对齐、`F1` 1-Voxel Halo 名义消光钳制及 `snapCloudFroxelScreenUV` 4 纹素防渗色吸附，岩壁轮廓处既无低分辨率体素块状伪影，也无三线性插值混入空地面列造成的黑边；
+- **4K 阶段耗时实测（RTX 5070 Ti）**：同一 4K 视角下，`CloudView` 节点总 GPU 耗时由逐样本模式的 **`6.46 ms`** 降至 **`3.04 ms`（提速 `2.13×`）**。其中 `160×90×64` 稀疏 Froxel 四阶段构建合计仅 **`0.57 ms`**（`F0a` 区间与占用 `0.151 ms` + `F0b` 膨胀压缩 `0.002 ms` + `F1` 间接神经着色 `0.336 ms` + `F2` 随风时域滤波 `0.081 ms`），视线步进追踪阶段耗时由 `5.56 ms` 降至 `1.69 ms`。
+
+## 小结
+
+EVNCS 管线在工程上的主要取舍可以归纳为四点：
+
+- **按角频率与动态范围拆分渲染方程**：将高梯度 3-Lobe Mie+HG 单散射和跨数量级的大气光谱照度交给解析项与 `9×1` 查表，MLP 仅拟合无量纲的双头多散射与三方向传输率，使 `3.64 KiB`（`2×32`）FP16 权重即可在未见云体上达到 `41.75 dB` PSNR；
+- **按空间频率拆分评估分辨率**：将低频 `(J_ms + J_env, vDominant)` 移入 64-bit 位掩码压缩的 `160×90×64` 稀疏 Froxel 网格，把神经推理变成与屏幕像素数无关的 `0.65 ms` 固定开销，全分辨率步进仅保留消光采样、单次 3D 查表与解析单散射；
+- **微物理元数据与权重同构封装**：通过 `.mcncloud.bin` v2 的 128 字节文件头与设备静态 `GPUCloudNeuralBindings` 描述符块，保证 CloudView、SkyView、IBL 与 PathTrace 读取同一份光学契约；
+- **按空间漂移尺度分摊动态风更新**：用 `448 B` 16 槽参数环、`25 m` 4 相位云影切片与 `125 m` 5 相位硬件三线性 IBL 切片替代逐帧同步重建，将 `10 m/s` 动态风下的 720p 整帧耗时由 `11.51 ms` 压至 `2.35 ms`。

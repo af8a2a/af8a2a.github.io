@@ -56,7 +56,7 @@ export const frameTimes = [
 | RenderGraph | `.metallic_graph.json` 声明式图资产、Pass 反射、子图裁剪、自动同步屏障、Bindless 资源绑定、Slang 热重载 |
 | RHI | Vulkan 1.4：Dynamic Rendering、Synchronization2、BDA、Descriptor Heap、Shader Object、DGC、异步计算 / 传输队列 |
 | GPU-Driven | 离线 Meshlet / LOD / Cluster 烘焙与运行时分页驻留、两阶段 HZB 剔除、Visibility Buffer、动态 CLAS / PTLAS |
-| GI 与阴影 | Lumen 风格 GI（Surface Cache / Distance Fields / Radiance Cache）、Virtual Shadow Maps、物理大气与体积云 |
-| 毛发与 SSS | Task + Mesh + PPLL 发丝、Dual-Scattering、XPBD 发丝模拟、硬件 LSS 光追、Separable Burley SkinSSS |
+| GI、阴影与神经体积云 | Lumen 风格 GI（Surface Cache / Distance Fields / Radiance Cache）、Virtual Shadow Maps、物理大气与 [EVNCS 神经体积云](/articles/metallic/neural-volumetric-clouds-evncs/)（`VK_NV_cooperative_vector` + `160×90×64` 稀疏 Froxel） |
+| 毛发与 SSS | [Task + Mesh + 16.8M PPLL 发丝](/articles/metallic/groom-ppll-vs-lss-pathtracing/)、Dual-Scattering、XPBD 发丝模拟、硬件 LSS 光追、Separable Burley SkinSSS |
 | 路径追踪 | OpenPBR、SHaRC、RTXDI / ReSTIR DI、NRD、DLSS SR / RR |
 | 工具 | SDL3 + ImGui 编辑器、Material Graph、RenderGraph 编辑器、Tracy / Nsight 集成 |
