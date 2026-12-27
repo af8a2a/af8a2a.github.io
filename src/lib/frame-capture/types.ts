@@ -22,6 +22,8 @@ export interface FrameCapture {
   description?: string;
   /** True when the data is generated for demonstration rather than captured from a renderer. */
   synthetic?: boolean;
+  /** Hide from production /frame-debugger/ listings while the companion article is a draft. */
+  draft?: boolean;
   /** ISO 8601 timestamp. */
   capturedAt: string;
   source: CaptureSource;
@@ -96,6 +98,16 @@ export interface CapturePass {
   snapshots: Snapshot[];
   /** C# type name of the pass. */
   passType?: string;
+  /** Optional GPU debugger event ID or range, e.g. "EID 3239" or "EID 1155..1373". */
+  eventId?: string;
+  /** Number of draw calls or compute dispatches grouped in this step. */
+  drawCount?: number;
+  /** Draw geometry summary, e.g. "9,330 indices (3,110 tris)". */
+  geometry?: string;
+  /** Bound shader stages summary, e.g. "VS 6782 / PS 6783". */
+  shaders?: string;
+  /** Key pipeline state (blend, depth, stencil, MRT), e.g. "Stencil == 201, ZWrite Off". */
+  renderState?: string;
   notes?: string;
 }
 

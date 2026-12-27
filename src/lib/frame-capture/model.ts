@@ -92,6 +92,21 @@ export function textureChoices(capture: FrameCapture, pos: number, resources: Ma
   return [...outputs, ...inputs];
 }
 
+/**
+ * Most recent snapshot of `resourceId` written by an earlier pass (`< pos`), used for single-step Δ comparison.
+ */
+export function findPreviousSnapshot(
+  capture: FrameCapture,
+  pos: number,
+  resourceId: string,
+): { snapshot: Snapshot; producerPos: number } | undefined {
+  for (let p = pos - 1; p >= 0; p--) {
+    const snap = capture.passes[p].snapshots.find((s) => s.resource === resourceId);
+    if (snap) return { snapshot: snap, producerPos: p };
+  }
+  return undefined;
+}
+
 export function validateCapture(json: unknown): FrameCapture {
   const c = json as Partial<FrameCapture>;
   if (!c || c.format !== CAPTURE_FORMAT) throw new Error(`Not a ${CAPTURE_FORMAT} file`);

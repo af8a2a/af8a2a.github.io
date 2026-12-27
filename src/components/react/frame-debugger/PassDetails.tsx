@@ -21,13 +21,18 @@ export default function PassDetails({ pass, resources, choice, viewable, onViewR
       <section>
         <div className="flex items-center gap-2">
           <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${badge.className}`}>{pass.type.toUpperCase()}</span>
-          <span className="font-mono text-[11px] text-faint">#{pass.index}</span>
+          <span className="font-mono text-[11px] text-faint">Step #{pass.index + 1}</span>
+          {pass.eventId && <span className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-muted">{pass.eventId}</span>}
         </div>
         <h3 className="mt-1.5 text-base font-semibold break-words text-ink">{pass.name}</h3>
         {pass.passType && pass.passType !== pass.name && <p className="mt-0.5 font-mono text-[11px] break-all text-faint">{pass.passType}</p>}
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
           {pass.group && <Row k="Group" v={pass.group} />}
           <Row k="State" v={pass.active ? (pass.culled ? 'Culled' : 'Executed') : 'Inactive (bypassed)'} />
+          {pass.drawCount !== undefined && <Row k="Draws" v={String(pass.drawCount)} mono />}
+          {pass.geometry && <Row k="Mesh" v={pass.geometry} mono />}
+          {pass.shaders && <Row k="Shader" v={pass.shaders} mono />}
+          {pass.renderState && <Row k="Pipeline" v={pass.renderState} mono />}
           {pass.asyncCompute && <Row k="Queue" v="Async compute" />}
           <Row k="GPU" v={pass.gpuMs !== undefined ? `${pass.gpuMs.toFixed(3)} ms` : '—'} />
         </dl>

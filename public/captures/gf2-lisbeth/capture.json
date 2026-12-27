@@ -1,0 +1,3285 @@
+{
+  "format": "vivid-frame-capture",
+  "version": 1,
+  "draft": true,
+  "title": "Girls' Frontline 2 · Lisbeth Character Pipeline (Single-Step)",
+  "description": "Real D3D11 RenderDoc frame capture (gf2_Lisbeth.rdc) stepped pass-by-pass and draw-by-draw across planar reflection, 4K/512 shadows, 4-row PBR-Ramp submeshes, 10-draw face SDF & bangs stencil sequence, backface outline, XeGTAO character exemption, 2-pass transparent lace/fur, custom TAA, and 4K upscale.",
+  "capturedAt": "2026-12-27T16:39:03+08:00",
+  "frameGpuMs": 7.212,
+  "source": {
+    "pipeline": "GF2 Custom URP Forward+ (4×MSAA 3-MRT)",
+    "graphicsApi": "Direct3D11",
+    "scene": "Barracks Character Overview (Lisbeth / 莉丝贝特)",
+    "camera": "Main Camera (2337×1248 → 3832×2046)",
+    "width": 2337,
+    "height": 1248
+  },
+  "resources": [
+    {
+      "id": "refl_rt",
+      "name": "ReflColor (6352)",
+      "kind": "texture",
+      "width": 2048,
+      "height": 2048,
+      "dimension": "Tex2D",
+      "format": "R8G8B8A8_SRGB",
+      "msaaSamples": 1
+    },
+    {
+      "id": "planar_refl",
+      "name": "PlanarReflectionTex (6317)",
+      "kind": "texture",
+      "width": 2048,
+      "height": 2048,
+      "dimension": "Tex2D",
+      "format": "R8G8B8A8_SRGB",
+      "msaaSamples": 1
+    },
+    {
+      "id": "shadow_4k",
+      "name": "MainShadowMap_4K (6758)",
+      "kind": "texture",
+      "width": 4096,
+      "height": 4096,
+      "dimension": "Tex2D",
+      "format": "R16_UNorm",
+      "msaaSamples": 1
+    },
+    {
+      "id": "shadow_512",
+      "name": "AddTopShadowMap (6382)",
+      "kind": "texture",
+      "width": 512,
+      "height": 512,
+      "dimension": "Tex2D",
+      "format": "R16_UNorm",
+      "msaaSamples": 1
+    },
+    {
+      "id": "grading_lut",
+      "name": "InternalGradingLut (4435)",
+      "kind": "texture",
+      "width": 1024,
+      "height": 32,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1
+    },
+    {
+      "id": "rt0_color",
+      "name": "RT0_SceneColor",
+      "kind": "texture",
+      "width": 2337,
+      "height": 1248,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 4
+    },
+    {
+      "id": "rt0_head_1x",
+      "name": "RT0_HeadCloseup_1x",
+      "kind": "texture",
+      "width": 440,
+      "height": 416,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat (1:1 ROI)",
+      "msaaSamples": 4
+    },
+    {
+      "id": "rt1_normal",
+      "name": "RT1_OctNormalFlags",
+      "kind": "texture",
+      "width": 2337,
+      "height": 1248,
+      "dimension": "Tex2D",
+      "format": "R8G8B8A8_UNorm",
+      "msaaSamples": 4
+    },
+    {
+      "id": "rt2_velocity",
+      "name": "RT2_MotionVectors",
+      "kind": "texture",
+      "width": 2337,
+      "height": 1248,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 4
+    },
+    {
+      "id": "scene_depth",
+      "name": "SceneDepth (D32)",
+      "kind": "texture",
+      "width": 2337,
+      "height": 1248,
+      "dimension": "Tex2D",
+      "format": "D32_SFloat_S8_UInt",
+      "msaaSamples": 4
+    },
+    {
+      "id": "scene_stencil",
+      "name": "SceneStencil (S8)",
+      "kind": "texture",
+      "width": 2337,
+      "height": 1248,
+      "dimension": "Tex2D",
+      "format": "R8_UInt (Stencil 0..255)",
+      "msaaSamples": 4
+    },
+    {
+      "id": "stencil_head_1x",
+      "name": "Stencil_HeadCloseup_1x",
+      "kind": "texture",
+      "width": 440,
+      "height": 416,
+      "dimension": "Tex2D",
+      "format": "R8_UInt (1:1 Stencil ROI)",
+      "msaaSamples": 4
+    },
+    {
+      "id": "xegtao_tex",
+      "name": "XeGTAOTex (4456)",
+      "kind": "texture",
+      "width": 2337,
+      "height": 1248,
+      "dimension": "Tex2D",
+      "format": "R8_UNorm",
+      "msaaSamples": 1
+    },
+    {
+      "id": "taa_history",
+      "name": "TAAHistoryColor (4452)",
+      "kind": "texture",
+      "width": 2337,
+      "height": 1248,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1,
+      "history": true,
+      "imported": true
+    },
+    {
+      "id": "taa_color",
+      "name": "TAAColor (4535)",
+      "kind": "texture",
+      "width": 2337,
+      "height": 1248,
+      "dimension": "Tex2D",
+      "format": "R16G16B16A16_SFloat",
+      "msaaSamples": 1
+    },
+    {
+      "id": "bloom_mask",
+      "name": "TemporalBloomMask (6378)",
+      "kind": "texture",
+      "width": 2337,
+      "height": 1248,
+      "dimension": "Tex2D",
+      "format": "R16_SFloat",
+      "msaaSamples": 1
+    },
+    {
+      "id": "bloom_mip0",
+      "name": "BloomPyramid_Mip0 (4547)",
+      "kind": "texture",
+      "width": 1168,
+      "height": 624,
+      "dimension": "Tex2D",
+      "format": "B10G11R11_UFloatPack32",
+      "msaaSamples": 1
+    },
+    {
+      "id": "bloom_mip1",
+      "name": "BloomPyramid_Mip1 (4575)",
+      "kind": "texture",
+      "width": 584,
+      "height": 312,
+      "dimension": "Tex2D",
+      "format": "B10G11R11_UFloatPack32",
+      "msaaSamples": 1
+    },
+    {
+      "id": "post_4k",
+      "name": "FinalPostTarget_4K (279)",
+      "kind": "texture",
+      "width": 3832,
+      "height": 2046,
+      "dimension": "Tex2D",
+      "format": "R8G8B8A8_SRGB",
+      "msaaSamples": 1
+    },
+    {
+      "id": "backbuffer",
+      "name": "SwapchainBackbuffer (274)",
+      "kind": "texture",
+      "width": 3832,
+      "height": 2046,
+      "dimension": "Tex2D",
+      "format": "R8G8B8A8_UNorm",
+      "msaaSamples": 1,
+      "imported": true
+    }
+  ],
+  "passes": [
+    {
+      "index": 0,
+      "name": "Reflection: Hangar Environment",
+      "type": "raster",
+      "group": "1. Planar Reflection (2048×2048)",
+      "active": true,
+      "gpuMs": 1.1741,
+      "reads": [],
+      "writes": [
+        "refl_rt"
+      ],
+      "snapshots": [
+        {
+          "resource": "refl_rt",
+          "image": "textures/00_refl_env.png",
+          "width": 1024,
+          "height": 1024,
+          "encoding": "srgb8",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            0.9911,
+            0.77582,
+            0.62396,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Colour Pass #1 (Env)",
+      "notes": "机库地板平面反射相机的不透明场景绘制（尚未包含角色反射）。",
+      "eventId": "EID 32..722",
+      "drawCount": 131,
+      "shaders": "VS 3953..3971 / PS 3954..3972",
+      "renderState": "2048×2048 2-MRT + D32S8, Oblique Clip Plane"
+    },
+    {
+      "index": 1,
+      "name": "Reflection: Character Lower Body & Outline",
+      "type": "raster",
+      "group": "1. Planar Reflection (2048×2048)",
+      "active": true,
+      "gpuMs": 0.246,
+      "reads": [
+        "refl_rt"
+      ],
+      "writes": [
+        "refl_rt"
+      ],
+      "snapshots": [
+        {
+          "resource": "refl_rt",
+          "image": "textures/01_refl_char.png",
+          "width": 1024,
+          "height": 1024,
+          "encoding": "srgb8",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            0.9911,
+            0.77582,
+            0.62396,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Colour Pass #1 (Char Subset)",
+      "notes": "仅裁剪提交靠近地板的 4 个角色子网格（8634/12930/25146/9378），底部中央可见莉丝贝特黑色长靴倒影。",
+      "eventId": "EID 746..1021",
+      "drawCount": 16,
+      "geometry": "4 submeshes × 4 passes (boots, toe, cuffs, sleeves)",
+      "shaders": "PS 6715 / 6719 (Pre) → PS 6722 / 6727 (No-Shadow PBR-Ramp) → PS 6730 (Outline)"
+    },
+    {
+      "index": 2,
+      "name": "Reflection: Skybox, Transparents & Resolve Copy",
+      "type": "raster",
+      "group": "1. Planar Reflection (2048×2048)",
+      "active": true,
+      "gpuMs": 0.1425,
+      "reads": [
+        "refl_rt"
+      ],
+      "writes": [
+        "planar_refl"
+      ],
+      "snapshots": [
+        {
+          "resource": "planar_refl",
+          "image": "textures/02_planar_refl_final.png",
+          "width": 1024,
+          "height": 1024,
+          "encoding": "srgb8",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            0.9911,
+            0.77582,
+            0.52712,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Colour Pass #2 + Blit",
+      "notes": "叠加反射天空盒与半透明层后拷贝至 PlanarReflectionTex (6317)，供主场景机库光滑地面采样。",
+      "eventId": "EID 1046..1137",
+      "drawCount": 9,
+      "shaders": "VS 1892 / PS 1893"
+    },
+    {
+      "index": 3,
+      "name": "Main Light 4K Character Shadow Map",
+      "type": "raster",
+      "group": "2. Shadows & Grading LUT",
+      "active": true,
+      "gpuMs": 0.2655,
+      "reads": [],
+      "writes": [
+        "shadow_4k"
+      ],
+      "snapshots": [
+        {
+          "resource": "shadow_4k",
+          "image": "textures/03_shadow_4k.png",
+          "width": 1024,
+          "height": 1024,
+          "encoding": "linear",
+          "scale": [
+            0.5176013,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.517601,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "Depth-only Pass #1",
+      "notes": "整张 4096×4096 主方向光阴影贴图专供莉丝贝特本体与步枪使用（采样时执行 9-tap 5×5 Tent PCF）。为保留细发丝与枪管轮廓，快照使用 4×4 Reversed-Z 最大值池化降采样至 1024×1024。",
+      "eventId": "EID 1155..1373",
+      "drawCount": 19,
+      "geometry": "19 character + weapon submeshes (incl. AlphaTest fur trim 31824)",
+      "shaders": "VS 6598 / PS 6599 (AlphaTest), VS 3838 / PS 3839 (Opaque)",
+      "renderState": "4096×4096 R16_UNorm, Reverse-Z, Depth-Only"
+    },
+    {
+      "index": 4,
+      "name": "Additional Top Light 512 Shadow Map",
+      "type": "raster",
+      "group": "2. Shadows & Grading LUT",
+      "active": true,
+      "gpuMs": 0.2333,
+      "reads": [],
+      "writes": [
+        "shadow_512"
+      ],
+      "snapshots": [
+        {
+          "resource": "shadow_512",
+          "image": "textures/04_shadow_512.png",
+          "width": 512,
+          "height": 512,
+          "encoding": "linear",
+          "scale": [
+            0.0332341,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.033234,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "Depth-only Pass #2",
+      "notes": "正上方垂直俯射聚光灯阴影贴图（原生 512×512 1:1 导出），在 Additional Lights 循环中同样使用 9-tap Tent PCF 采样。",
+      "eventId": "EID 1381..1626",
+      "drawCount": 22,
+      "geometry": "19 character submeshes + 3 hangar casters",
+      "shaders": "VS 6598/PS 6599, VS 3838/PS 3839, VS 3679/PS 3680",
+      "renderState": "512×512 R16_UNorm, Reverse-Z, Top-Down Spot Projection"
+    },
+    {
+      "index": 5,
+      "name": "Bake ACEScct 3D Color Grading LUT",
+      "type": "raster",
+      "group": "2. Shadows & Grading LUT",
+      "active": true,
+      "gpuMs": 0.0097,
+      "reads": [],
+      "writes": [
+        "grading_lut"
+      ],
+      "snapshots": [
+        {
+          "resource": "grading_lut",
+          "image": "textures/05_grading_lut.png",
+          "width": 1024,
+          "height": 32,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            1.25488,
+            1.02832,
+            1.04297,
+            1.0
+          ]
+        }
+      ],
+      "passType": "InternalLutBaker",
+      "notes": "将 8 条 1D 色彩分级曲线预烘焙为展开的 32×32×32 ACEScct LogC 3D LUT（1024×32 RGBA16F），供帧末 EID 4519 色调映射采样。",
+      "eventId": "EID 1662",
+      "drawCount": 1,
+      "geometry": "Fullscreen quad (6 indices)",
+      "shaders": "VS 1764 / PS 1765 (8× 128×1 R16F curves → 32³ unwrapped 1024×32)"
+    },
+    {
+      "index": 6,
+      "name": "Hangar Opaque Environment (187 Draws)",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3a. Environment",
+      "active": true,
+      "gpuMs": 2.3674,
+      "reads": [
+        "planar_refl",
+        "shadow_4k",
+        "shadow_512"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/06_env_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            2.14648,
+            1.03418,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt1_normal",
+          "image": "textures/06_env_rt1.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            0.49804
+          ],
+          "max": [
+            1.0,
+            1.0,
+            0.0,
+            0.49804
+          ]
+        },
+        {
+          "resource": "rt2_velocity",
+          "image": "textures/06_env_rt2.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            0.0011139,
+            0.0008554,
+            0,
+            1
+          ],
+          "bias": [
+            -0.0006194,
+            -0.0002213,
+            0,
+            1
+          ],
+          "channels": 2,
+          "topDown": true,
+          "min": [
+            -0.000619,
+            -0.000221,
+            0,
+            1
+          ],
+          "max": [
+            0.000494,
+            0.000634,
+            0,
+            1
+          ]
+        },
+        {
+          "resource": "scene_depth",
+          "image": "textures/06_env_depth.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            0.0401893,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0.0045205,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0.00452,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.04471,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "resource": "scene_stencil",
+          "image": "textures/06_env_stencil.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            255.0,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "Forward 3-MRT Opaque (Env)",
+      "notes": "角色绘制前的完整机库背景。地板已采样 PlanarReflectionTex 呈现反射；此时 Stencil 全为 0，RT1.z 均小于 0.495（代表后续接受 XeGTAO）。",
+      "eventId": "EID 1665..2584",
+      "drawCount": 187,
+      "shaders": "VS 6767..6771 / PS 6768..6772",
+      "renderState": "2337×1248 4× MSAA, Stencil=0, RT1.z < 0.495 (SSAO Enabled)"
+    },
+    {
+      "index": 7,
+      "name": "Draw: Upper Cloak Mantle",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3b. Character Cloth, Skin & Weapon",
+      "active": true,
+      "gpuMs": 0.0324,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/07_00_eid2627_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            2.14648,
+            1.03418,
+            1.0,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Opaque Draw",
+      "notes": "披风肩部外层。写入 Stencil=200 与 RT1.z=0.498（角色 SSAO 豁免标记）；点击工具栏 Δ Prev 可高亮本步新增像素。",
+      "eventId": "EID 2627",
+      "drawCount": 1,
+      "geometry": "5,289 indices (1,763 tris)",
+      "shaders": "VS 6773 / PS 6774 (4-Row PBR-Ramp, LUT 3820)",
+      "renderState": "4× MSAA, Write Stencil=200, RT1.z=0.498, Skinned Motion Vectors"
+    },
+    {
+      "index": 8,
+      "name": "Draw: White Puffy Sleeves",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3b. Character Cloth, Skin & Weapon",
+      "active": true,
+      "gpuMs": 0.0252,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/07_01_eid2635_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            2.14648,
+            1.13184,
+            1.29395,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Opaque Draw",
+      "notes": "双臂白色灯笼袖。绑定布料冷灰暗部 Ramp 6588 与等亮度归一化球谐，防止白袖背光发脏。",
+      "eventId": "EID 2635",
+      "drawCount": 1,
+      "geometry": "8,634 indices (2,878 tris)",
+      "shaders": "VS 6773 / PS 6774 (4-Row PBR-Ramp, LUT 6588)",
+      "renderState": "4× MSAA, Write Stencil=200, RT1.z=0.498, Skinned Motion Vectors"
+    },
+    {
+      "index": 9,
+      "name": "Draw: Outer Navy Pleated Skirt",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3b. Character Cloth, Skin & Weapon",
+      "active": true,
+      "gpuMs": 0.029,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/07_02_eid2643_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            2.14648,
+            1.13184,
+            1.29395,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Opaque Draw",
+      "notes": "外层深蓝色百褶裙主体（双面 vIsFrontFace 法线翻转保证裙摆内侧受光正确）。",
+      "eventId": "EID 2643",
+      "drawCount": 1,
+      "geometry": "6,390 indices (2,130 tris)",
+      "shaders": "VS 6773 / PS 6774 (4-Row PBR-Ramp, LUT 3820)",
+      "renderState": "4× MSAA, Write Stencil=200, RT1.z=0.498, Skinned Motion Vectors"
+    },
+    {
+      "index": 10,
+      "name": "Draw: White Ruffled Petticoat",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3b. Character Cloth, Skin & Weapon",
+      "active": true,
+      "gpuMs": 0.0241,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/07_03_eid2651_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            2.14648,
+            1.22266,
+            1.29395,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Opaque Draw",
+      "notes": "内层白色蓬蓬衬裙褶边（不含最外圈透明蕾丝，透明花边在 Pass #5 双面绘制）。",
+      "eventId": "EID 2651",
+      "drawCount": 1,
+      "geometry": "14,196 indices (4,732 tris)",
+      "shaders": "VS 6773 / PS 6774 (4-Row PBR-Ramp, LUT 6588)",
+      "renderState": "4× MSAA, Write Stencil=200, RT1.z=0.498, Skinned Motion Vectors"
+    },
+    {
+      "index": 11,
+      "name": "Draw: Boot Toes & High Heels",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3b. Character Cloth, Skin & Weapon",
+      "active": true,
+      "gpuMs": 0.0229,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/07_04_eid2686_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            2.14648,
+            1.22266,
+            1.29395,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Opaque Draw",
+      "notes": "高跟长靴鞋头与鞋跟金属/硬皮材质，启用 Burley 各向异性 GGX 与暖铜高光 Ramp 6586。",
+      "eventId": "EID 2686",
+      "drawCount": 1,
+      "geometry": "12,930 indices (4,310 tris)",
+      "shaders": "VS 6775 / PS 6776 (Anisotropic GGX + Fresnel, LUT 6586)",
+      "renderState": "4× MSAA, Write Stencil=200, RT1.z=0.498, Skinned Motion Vectors"
+    },
+    {
+      "index": 12,
+      "name": "Draw: Thigh-High Leather Boots & Cuffs",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3b. Character Cloth, Skin & Weapon",
+      "active": true,
+      "gpuMs": 0.0408,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/07_05_eid2694_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            2.14648,
+            1.22266,
+            1.29395,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Opaque Draw",
+      "notes": "过膝黑色长筒皮靴主体与手腕黑皮护腕：各向异性 GGX 塑造纵向皮革拉丝高光，同时叠加 pow(NdotV, p) 视角厚度色移。",
+      "eventId": "EID 2694",
+      "drawCount": 1,
+      "geometry": "25,146 indices (8,382 tris)",
+      "shaders": "VS 6775 / PS 6776 (Anisotropic GGX + Grazing Shift, LUT 3820)",
+      "renderState": "4× MSAA, Write Stencil=200, RT1.z=0.498, Skinned Motion Vectors"
+    },
+    {
+      "index": 13,
+      "name": "Draw: Main Cloak & Light Lining",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3b. Character Cloth, Skin & Weapon",
+      "active": true,
+      "gpuMs": 0.0567,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/07_06_eid2725_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            2.14648,
+            1.58398,
+            1.67676,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Opaque Draw",
+      "notes": "大披风主体与浅灰内衬（1.09 万三角形的大网格，含金色下摆织带）。",
+      "eventId": "EID 2725",
+      "drawCount": 1,
+      "geometry": "32,829 indices (10,943 tris)",
+      "shaders": "VS 6773 / PS 6774 (4-Row PBR-Ramp, LUT 3820)",
+      "renderState": "4× MSAA, Write Stencil=200, RT1.z=0.498, Skinned Motion Vectors"
+    },
+    {
+      "index": 14,
+      "name": "Draw: Military Peaked Cap",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3b. Character Cloth, Skin & Weapon",
+      "active": true,
+      "gpuMs": 0.022,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/07_07_eid2733_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            2.14648,
+            1.58398,
+            1.67676,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Opaque Draw",
+      "notes": "军帽帽冠与黑色漆皮帽檐（帽徽镂空在 EID 2829 单独 AlphaClip 绘制）。",
+      "eventId": "EID 2733",
+      "drawCount": 1,
+      "geometry": "7,914 indices (2,638 tris)",
+      "shaders": "VS 6773 / PS 6774 (4-Row PBR-Ramp, LUT 3820)",
+      "renderState": "4× MSAA, Write Stencil=200, RT1.z=0.498, Skinned Motion Vectors"
+    },
+    {
+      "index": 15,
+      "name": "Draw: Black Cuirass, Corset & Metal Buckles",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3b. Character Cloth, Skin & Weapon",
+      "active": true,
+      "gpuMs": 0.0561,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/07_08_eid2748_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Opaque Draw",
+      "notes": "靴口金属扣（2740）与黑色紧身胸甲/腰封垂带（2748）：高金属度区域通过 u_spec = (D*V)/(D_peak*V_peak) 查 Ramp 第 2 行重塑高光边缘。",
+      "eventId": "EID 2740..2748",
+      "drawCount": 2,
+      "geometry": "49,950 indices (16,650 tris, 2 Draws: 2740+2748)",
+      "shaders": "VS 6773 / PS 6774 (Peak-Normalized GGX Row 1, LUT 3820)",
+      "renderState": "4× MSAA, Write Stencil=200, RT1.z=0.498, Skinned Motion Vectors"
+    },
+    {
+      "index": 16,
+      "name": "Draw: Gold Braided Shoulder Cord",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3b. Character Cloth, Skin & Weapon",
+      "active": true,
+      "gpuMs": 0.0306,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/07_09_eid2756_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Opaque Draw",
+      "notes": "立体建模的 1.24 万面金色编织肩绳（饰绪），依靠 4K 角色专属阴影投出细腻绳股自阴影。",
+      "eventId": "EID 2756",
+      "drawCount": 1,
+      "geometry": "37,206 indices (12,402 tris)",
+      "shaders": "VS 6773 / PS 6774 (4-Row PBR-Ramp, LUT 3820)",
+      "renderState": "4× MSAA, Write Stencil=200, RT1.z=0.498, Skinned Motion Vectors"
+    },
+    {
+      "index": 17,
+      "name": "Draw: Choker Blue Gem (11-SRV Jewel Shader)",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3b. Character Cloth, Skin & Weapon",
+      "active": true,
+      "gpuMs": 0.0179,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil",
+        "rt0_head_1x"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/07_10_eid2796_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/07_10_eid2796_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.00021,
+            0.00034,
+            0.00028,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Opaque Draw",
+      "notes": "领口中央仅 96 个三角形的蓝色宝石胸针，绑定整帧最多的 11 张 SRV：切线空间 0.35 深度视差折射 + 内部火彩 MatCap³ + 表层菲涅耳二次 MatCap（可切换至 RT0_HeadCloseup_1x 放大观察）。",
+      "eventId": "EID 2796",
+      "drawCount": 1,
+      "geometry": "288 indices (96 tris · 58 screen px)",
+      "shaders": "VS 6777 / PS 6778 (742-inst Parallax + Dual MatCap + Cubemap)",
+      "renderState": "4× MSAA, Write Stencil=200, RT1.z=0.498, Skinned Motion Vectors"
+    },
+    {
+      "index": 18,
+      "name": "Draw: Cap Gold Emblem & Collar Cutouts",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3b. Character Cloth, Skin & Weapon",
+      "active": true,
+      "gpuMs": 0.0331,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil",
+        "rt0_head_1x"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/07_11_eid2837_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/07_11_eid2837_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.00021,
+            0.00034,
+            0.00028,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Opaque Draw",
+      "notes": "军帽正面金色立体刺绣帽徽（2829）与领口镂空金属件（2837），使用带 discard 阈值裁剪的 PS 6781。",
+      "eventId": "EID 2829..2837",
+      "drawCount": 2,
+      "geometry": "972 indices (324 tris, 2 Draws: 2829+2837)",
+      "shaders": "VS 6780 / PS 6781 (AlphaClip discard PBR-Ramp)",
+      "renderState": "4× MSAA, Write Stencil=200, RT1.z=0.498, Skinned Motion Vectors"
+    },
+    {
+      "index": 19,
+      "name": "Draw: Body Skin (Neck, Hands & Thighs)",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3b. Character Cloth, Skin & Weapon",
+      "active": true,
+      "gpuMs": 0.0385,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil",
+        "rt0_head_1x"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/07_12_eid2872_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/07_12_eid2872_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.00021,
+            0.00034,
+            0.00028,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Opaque Draw",
+      "notes": "颈部、双手与大腿裸露皮肤：Ramp 6594 的第 1 行 (v=0.125) 在明暗交界线处预烘焙了暖橘红次表面散射色带。",
+      "eventId": "EID 2872",
+      "drawCount": 1,
+      "geometry": "43,410 indices (14,470 tris)",
+      "shaders": "VS 6773 / PS 6774 (Skin SSS Ramp 6594)",
+      "renderState": "4× MSAA, Write Stencil=200, RT1.z=0.498, Skinned Motion Vectors"
+    },
+    {
+      "index": 20,
+      "name": "Draw: Wood/Metal Rifle & Fingernails",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3b. Character Cloth, Skin & Weapon",
+      "active": true,
+      "gpuMs": 0.0557,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "scene_stencil",
+        "rt0_head_1x"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/07_13_eid2946_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/07_13_eid2946_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Opaque Draw",
+      "notes": "步枪木托与枪机枪管（2907，使用带彩虹金属烤蓝偏色的 Ramp 3778）以及握枪手指甲（2946，不参与后续外扩描边）。",
+      "eventId": "EID 2907..2946",
+      "drawCount": 2,
+      "geometry": "18,651 indices (6,217 tris, 2 Draws: 2907+2946)",
+      "shaders": "PS 6774 (Rifle Iridescent Ramp 3778) + PS 6776 (Nails 2946)",
+      "renderState": "4× MSAA, Write Stencil=200, RT1.z=0.498, Skinned Motion Vectors"
+    },
+    {
+      "index": 21,
+      "name": "Head #1: Face Base (4-Channel SDF + SSS Ramp)",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3c. Head, SDF, Stencil & Hair-Over-Eye",
+      "active": true,
+      "gpuMs": 0.0208,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color",
+        "scene_stencil"
+      ],
+      "writes": [
+        "rt0_head_1x",
+        "rt0_color",
+        "stencil_head_1x",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/08_00_eid2981_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_color",
+          "image": "textures/08_00_eid2981_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        },
+        {
+          "resource": "stencil_head_1x",
+          "image": "textures/08_00_eid2981_st_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "linear",
+          "scale": [
+            255.0,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            200.0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "resource": "scene_stencil",
+          "image": "textures/08_00_eid2981_st.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            255.0,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            200.0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "Character Head Pipeline",
+      "notes": "面部基础着光：使用 1024×1024 四通道复合 SDF 贴图（R/A 对称平滑阴影 + G/B 视角与灯光 0.85:0.15 混合鼻尖/脸颊高光）+ 专属面光方向覆写 + 等亮度归一化球谐。建议在下拉框切换至 RT0_HeadCloseup_1x 逐像素观察！",
+      "eventId": "EID 2981",
+      "drawCount": 1,
+      "geometry": "9,330 indices (3,110 tris)",
+      "shaders": "VS 6782 / PS 6783 (Face SDF 3808 + Skin Ramp 3818)",
+      "renderState": "Write Stencil=200, ZWrite On, Opaque, RT1.z=0.498"
+    },
+    {
+      "index": 22,
+      "name": "Head #2: Eyelids & Brow Socket Structure",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3c. Head, SDF, Stencil & Hair-Over-Eye",
+      "active": true,
+      "gpuMs": 0.0139,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color",
+        "scene_stencil"
+      ],
+      "writes": [
+        "rt0_head_1x",
+        "rt0_color"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/08_01_eid3012_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_color",
+          "image": "textures/08_01_eid3012_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Head Pipeline",
+      "notes": "眼眶内凹、上眼睑折痕与眉弓底槽独立网格（341 px），同样走面部 SDF 着色器确保与脸颊零接缝，并率先在硬件 Stencil 写入眉眼专属窗口标记 204。",
+      "eventId": "EID 3012",
+      "drawCount": 1,
+      "geometry": "2,130 indices (710 tris)",
+      "shaders": "VS 6782 / PS 6783 (Face SDF 3808 + Skin Ramp 3818)",
+      "renderState": "Write Stencil=204 (Eye Socket), ZWrite On, Opaque"
+    },
+    {
+      "index": 23,
+      "name": "Head #3: Back & Side Long Hair",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3c. Head, SDF, Stencil & Hair-Over-Eye",
+      "active": true,
+      "gpuMs": 0.0264,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color",
+        "scene_stencil"
+      ],
+      "writes": [
+        "rt0_head_1x",
+        "rt0_color",
+        "stencil_head_1x",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/08_02_eid3051_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_color",
+          "image": "textures/08_02_eid3051_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        },
+        {
+          "resource": "stencil_head_1x",
+          "image": "textures/08_02_eid3051_st_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "linear",
+          "scale": [
+            255.0,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            204.0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "resource": "scene_stencil",
+          "image": "textures/08_02_eid3051_st.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            255.0,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            204.0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "Character Head Pipeline",
+      "notes": "后发与两侧长发：采样高光遮罩图 6554 并沿 -V.y * k 做纵向视角滑动生成二次元天使环高光；同时在硬件 Stencil 写入头发专属标记 203。",
+      "eventId": "EID 3051",
+      "drawCount": 1,
+      "geometry": "29,475 indices (9,825 tris)",
+      "shaders": "VS 6785 / PS 6786 (Hair SpecMap 6554 + Hair Ramp 6592)",
+      "renderState": "Write Stencil=203 (Hair), ZWrite On, Opaque"
+    },
+    {
+      "index": 24,
+      "name": "Head #4: Eyes & Parallax Iris",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3c. Head, SDF, Stencil & Hair-Over-Eye",
+      "active": true,
+      "gpuMs": 0.0118,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color",
+        "scene_stencil"
+      ],
+      "writes": [
+        "rt0_head_1x",
+        "rt0_color"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/08_03_eid3088_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_color",
+          "image": "textures/08_03_eid3088_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Head Pipeline",
+      "notes": "双侧眼球与虹膜（253 px）：VS 按局部空间 V.z × 顶点色 G 计算角膜凹陷视差，独立偏移虹膜与高光层；硬件 Stencil 同样写入 204（与眼睑合计 594 px 眉眼窗口），RT1.z 写入 0.999。",
+      "eventId": "EID 3088",
+      "drawCount": 1,
+      "geometry": "432 indices (144 tris)",
+      "shaders": "VS 6788 / PS 6789 (Iris 6552 + Cornea Parallax)",
+      "renderState": "Write Stencil=204 (Eye Window), Opaque, RT1.z=0.999"
+    },
+    {
+      "index": 25,
+      "name": "Head #5: Front Bangs Pass 1 (Opaque Base)",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3c. Head, SDF, Stencil & Hair-Over-Eye",
+      "active": true,
+      "gpuMs": 0.0249,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color",
+        "scene_stencil"
+      ],
+      "writes": [
+        "rt0_head_1x",
+        "rt0_color",
+        "stencil_head_1x",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/08_04_eid3129_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_color",
+          "image": "textures/08_04_eid3129_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        },
+        {
+          "resource": "stencil_head_1x",
+          "image": "textures/08_04_eid3129_st_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "linear",
+          "scale": [
+            255.0,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            204.0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "resource": "scene_stencil",
+          "image": "textures/08_04_eid3129_st.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            255.0,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            204.0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "Character Head Pipeline",
+      "notes": "前刘海第 1 遍不透明绘制：正常写入前刘海颜色与深度遮挡额头/眼眶，但保持 Stencil 不被覆写（Stencil Keep），使被前刘海盖住的眼睑+眼球区域在硬件 Stencil 中依然保留 204 标记（594 px，切到 Stencil_HeadCloseup_1x 可直接观察 200/203/204 分区）！",
+      "eventId": "EID 3129",
+      "drawCount": 1,
+      "geometry": "12,012 indices (4,004 tris)",
+      "shaders": "VS 6785 / PS 6786 (Hair SpecMap 6554 + Hair Ramp 6592)",
+      "renderState": "Stencil Keep (Preserves 204 Eye Window Under Bangs!), ZWrite On"
+    },
+    {
+      "index": 26,
+      "name": "Head #6: Bangs Cast-Shadow Stencil Mask (0 Color)",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3c. Head, SDF, Stencil & Hair-Over-Eye",
+      "active": true,
+      "gpuMs": 0.0108,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color",
+        "scene_stencil"
+      ],
+      "writes": [
+        "stencil_head_1x",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "stencil_head_1x",
+          "image": "textures/08_05_eid3149_st_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "linear",
+          "scale": [
+            255.0,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            204.0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/08_05_eid3149_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_color",
+          "image": "textures/08_05_eid3149_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        },
+        {
+          "resource": "scene_stencil",
+          "image": "textures/08_05_eid3149_st.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            255.0,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            204.0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "Character Head Pipeline",
+      "notes": "关键魔法步！本 Draw 不写任何颜色（RT0 零变化），仅用 11 条指令的极简 VS 将前刘海网格向世界空间偏移 (-0.0045 * L.x, -0.0075, 0)，把暴露在刘海下方额头/脸颊上的 Stencil 从 200 改写为 201！请切换到 Stencil_HeadCloseup_1x 观察新增的 201 号阴影模板带。",
+      "eventId": "EID 3149",
+      "drawCount": 1,
+      "geometry": "12,012 indices (4,004 tris)",
+      "shaders": "VS 6792 (11 instructions) / PS 6793 (Empty)",
+      "renderState": "ColorMask 0, ZWrite Off, Stencil: Face(200) → ShadowMask(201)"
+    },
+    {
+      "index": 27,
+      "name": "Head #7: Upper Eyelashes & Eye Line (Over Bangs)",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3c. Head, SDF, Stencil & Hair-Over-Eye",
+      "active": true,
+      "gpuMs": 0.0084,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color",
+        "scene_stencil"
+      ],
+      "writes": [
+        "rt0_head_1x",
+        "rt0_color"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/08_06_eid3180_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_color",
+          "image": "textures/08_06_eid3180_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Head Pipeline",
+      "notes": "在不透明刘海之后以 Alpha Blend 绘制上睫毛与眼线（保留 20% 阴影环境光保底），使眼线突破前刘海遮挡。",
+      "eventId": "EID 3180",
+      "drawCount": 1,
+      "geometry": "432 indices (144 tris)",
+      "shaders": "VS 6796 / PS 6797 (Lash Tex 6556 + 4K Shadow)",
+      "renderState": "Alpha Blend, ZTest Off/LEqual, RT1=(0.499,0,0,0.999)"
+    },
+    {
+      "index": 28,
+      "name": "Head #8: Eyebrows & Upper-Lid Multiply Shadow",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3c. Head, SDF, Stencil & Hair-Over-Eye",
+      "active": true,
+      "gpuMs": 0.004,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color",
+        "scene_stencil"
+      ],
+      "writes": [
+        "rt0_head_1x",
+        "rt0_color"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/08_07_eid3203_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_color",
+          "image": "textures/08_07_eid3203_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Head Pipeline",
+      "notes": "以正片叠底（lerp(1.0, tex * color, strength)）将纤细眉毛与上眼睑阴影直接压在刘海与额头之上。",
+      "eventId": "EID 3203",
+      "drawCount": 1,
+      "geometry": "240 indices (80 tris)",
+      "shaders": "VS 6799 / PS 6800 (lerp(1, tex*color, k))",
+      "renderState": "Multiplicative Blend (DstColor * SrcColor), ZWrite Off"
+    },
+    {
+      "index": 29,
+      "name": "Head #9: Face Pass 2 — Stencil Bangs Shadow (420 px)",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3c. Head, SDF, Stencil & Hair-Over-Eye",
+      "active": true,
+      "gpuMs": 0.0118,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color",
+        "scene_stencil"
+      ],
+      "writes": [
+        "rt0_head_1x",
+        "rt0_color",
+        "stencil_head_1x",
+        "scene_stencil"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/08_08_eid3239_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_color",
+          "image": "textures/08_08_eid3239_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        },
+        {
+          "resource": "stencil_head_1x",
+          "image": "textures/08_08_eid3239_st_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "linear",
+          "scale": [
+            255.0,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            204.0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "resource": "scene_stencil",
+          "image": "textures/08_08_eid3239_st.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            255.0,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0.0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            204.0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "Character Head Pipeline",
+      "notes": "在 Stencil == 201（命中 EID 3149 偏移刘海遮罩）的 420 个面部像素上重跑脸部着色器，强制采样皮肤 Ramp 3818 最暗端 (u=6.1e-5, v=0.125) 叠加 SH 与 IBL，并将 Stencil 复位回 200——生成零锯齿、零痤疮且色调完美契合皮肤 SSS 的刘海投影！",
+      "eventId": "EID 3239",
+      "drawCount": 1,
+      "geometry": "9,330 indices (3,110 tris)",
+      "shaders": "VS 6801 / PS 6802 (Hardcoded Face Ramp u=0.000061)",
+      "renderState": "Stencil Test == 201 (Reset 201→200), ZWrite Off"
+    },
+    {
+      "index": 30,
+      "name": "Head #10: Front Bangs Pass 3 — Translucent Over-Brow (62 px)",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3c. Head, SDF, Stencil & Hair-Over-Eye",
+      "active": true,
+      "gpuMs": 0.0175,
+      "reads": [
+        "shadow_4k",
+        "shadow_512",
+        "rt0_color",
+        "scene_stencil"
+      ],
+      "writes": [
+        "rt0_head_1x",
+        "rt0_color"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/08_09_eid3278_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_color",
+          "image": "textures/08_09_eid3278_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character Head Pipeline",
+      "notes": "收官一步：仅在 Stencil == 204 的眉眼与刘海交叠处（62 px）以半透明 Alpha Blend 再叠回一层前刘海发色，把刚刚画在最上层的眉毛与上眼线柔和压淡，实现经典的“眉眼若隐若现透出刘海”效果！",
+      "eventId": "EID 3278",
+      "drawCount": 1,
+      "geometry": "12,012 indices (4,004 tris)",
+      "shaders": "VS 6805 / PS 6806 (Alpha-Blended Hair Shader)",
+      "renderState": "Stencil Test == 204, Alpha Blend, ZWrite Off"
+    },
+    {
+      "index": 31,
+      "name": "Character & Rifle Inverted-Hull Outline (20 Draws)",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3d. Backface Outline & Resolve",
+      "active": true,
+      "gpuMs": 0.3077,
+      "reads": [
+        "rt0_color",
+        "scene_depth"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt0_head_1x",
+        "rt1_normal",
+        "rt2_velocity"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/09_outline_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.15234,
+            3.19531,
+            2.48242,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/09_outline_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            5.25,
+            3.71289,
+            3.36133,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt1_normal",
+          "image": "textures/09_outline_rt1.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            0.49804
+          ],
+          "max": [
+            1.0,
+            1.0,
+            1.0,
+            0.49804
+          ]
+        },
+        {
+          "resource": "rt2_velocity",
+          "image": "textures/09_outline_rt2.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            9.2148438,
+            4.1523438,
+            0,
+            1
+          ],
+          "bias": [
+            -3.1367188,
+            -3.4472656,
+            0,
+            1
+          ],
+          "channels": 2,
+          "topDown": true,
+          "min": [
+            -3.136719,
+            -3.447266,
+            0,
+            1
+          ],
+          "max": [
+            6.078125,
+            0.705078,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "Backface Extruded Outline",
+      "notes": "切线空间平滑法线存于顶点色 RGB、线宽权重存于顶点色 A，按局部顺逆光插值冷暖描边色并乘以 Albedo 贴图；同步输出蒙皮运动向量 RT2 与豁免标记 RT1.z=0.499。",
+      "eventId": "EID 3308..3564",
+      "drawCount": 20,
+      "geometry": "20 character & weapon submeshes (Cull Front)",
+      "shaders": "VS 6729 (Tangent-Space Smooth Normal in v3.rgb) / PS 6730",
+      "renderState": "Cull Front, 1080p Pixel-Width Clamp [1.2px, 2.5×scale], Z-Bias, RT1.z=0.499"
+    },
+    {
+      "index": 32,
+      "name": "Skybox & 4×MSAA Color / Normal / Velocity / Depth Resolve",
+      "type": "raster",
+      "group": "3. Forward 3-MRT (Colour Pass #3)/3d. Backface Outline & Resolve",
+      "active": true,
+      "gpuMs": 0.2289,
+      "reads": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt0_head_1x",
+        "scene_depth"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/10_resolved_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.32031,
+            3.29883,
+            2.625,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt0_head_1x",
+          "image": "textures/10_resolved_head.png",
+          "width": 440,
+          "height": 416,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            5.23438,
+            3.70117,
+            3.36133,
+            1.0
+          ]
+        },
+        {
+          "resource": "scene_depth",
+          "image": "textures/10_resolved_depth.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            0.0401329,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0.0045197,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": true,
+          "topDown": true,
+          "min": [
+            0.00452,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            0.044653,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "ResolveSubresource + DepthResolve (CP4)",
+      "notes": "绘制窗外天空盒后，将 4×MSAA 的 RT0/RT1/RT2 解析为单采样纹理（4409/4416/4423），并通过 Colour Pass #4 将 4×MSAA 深度解析至 4446。",
+      "eventId": "EID 3570..3646",
+      "drawCount": 2,
+      "shaders": "VS 6363/PS 6364 (Skybox), VS 4450/PS 4451 (4×MSAA Depth Resolve)"
+    },
+    {
+      "index": 33,
+      "name": "Intel XeGTAO Horizon Integral & Bilateral Upsample",
+      "type": "compute",
+      "group": "4. XeGTAO & Fog Composite",
+      "active": true,
+      "gpuMs": 0.2991,
+      "reads": [
+        "rt1_normal",
+        "scene_depth"
+      ],
+      "writes": [
+        "xegtao_tex"
+      ],
+      "snapshots": [
+        {
+          "resource": "xegtao_tex",
+          "image": "textures/11_xegtao.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            1.0,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "topDown": true,
+          "min": [
+            0.14902,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            1.0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "Compute Pass #1 (3 Dispatches)",
+      "notes": "角色完整参与了原始 XeGTAO 计算，因此靴底地板有真实接触阴影，同时裙褶与大腿根部也有很重的屏幕空间暗影（下一步合成时将通过 RT1.z >= 0.495 豁免角色自身）。",
+      "eventId": "EID 3660..3684",
+      "drawCount": 3,
+      "shaders": "CS 759 (1169×624 Hilbert+R2 GTAO) → CS 760 (Horiz) → CS 761 (Vert 2337×1248 R8)"
+    },
+    {
+      "index": 34,
+      "name": "SSAO (RT1.z < 0.495 Character Exempt) + Dual Height Fog",
+      "type": "raster",
+      "group": "4. XeGTAO & Fog Composite",
+      "active": true,
+      "gpuMs": 0.1341,
+      "reads": [
+        "rt0_color",
+        "rt1_normal",
+        "scene_depth",
+        "xegtao_tex"
+      ],
+      "writes": [
+        "rt0_color"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/12_ssao_fog_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.32031,
+            3.29883,
+            2.625,
+            1.0
+          ]
+        }
+      ],
+      "passType": "SSAO & HeightFog Composite",
+      "notes": "打开 Δ Prev 对比上一步：机库墙角、天花板与莉丝贝特靴底地板被压暗并叠加上远景高度雾，但角色脸部、大腿与白色衬裙因为 RT1.z >= 0.498 完全豁免了屏幕空间 AO 污染！",
+      "eventId": "EID 3703..3725",
+      "drawCount": 2,
+      "geometry": "Fullscreen quad",
+      "shaders": "VS 1792 / PS 1793",
+      "renderState": "Write 4×MSAA RT0 (4406) → Resolve to 4409"
+    },
+    {
+      "index": 35,
+      "name": "Hangar Hologram Icon & Env Transparents (23 Draws)",
+      "type": "raster",
+      "group": "5. Transparents (Colour Pass #5)",
+      "active": true,
+      "gpuMs": 0.1923,
+      "reads": [
+        "scene_depth",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/13_env_trans_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.32031,
+            3.29883,
+            2.625,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Environment Transparents",
+      "notes": "机库玻璃高光与角色右肩旁悬浮的青色全息手指交互图标。",
+      "eventId": "EID 3759..3970",
+      "drawCount": 23
+    },
+    {
+      "index": 36,
+      "name": "2-Pass Back→Front: Cloak Bottom Fur Trim",
+      "type": "raster",
+      "group": "5. Transparents (Colour Pass #5)",
+      "active": true,
+      "gpuMs": 0.0932,
+      "reads": [
+        "shadow_4k",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/14_fur_trim_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.32031,
+            3.29883,
+            2.625,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character 2-Pass Fur",
+      "notes": "斗篷下摆环形深灰毛绒边：先画背面再画正面解决毛簇自重叠排序，不写 RT2 以免污染不透明主体的 TAA 运动向量。",
+      "eventId": "EID 4008..4040",
+      "drawCount": 2,
+      "geometry": "31,824 indices × 2 passes (Back EID 4008 → Front EID 4040)",
+      "shaders": "VS 6812/PS 6813 (Back) → VS 6815/PS 6816 (Front), Ramp 6584",
+      "renderState": "AlphaClip + AlphaBlend, Back-then-Front Sorting, No RT2 Velocity Write"
+    },
+    {
+      "index": 37,
+      "name": "2-Pass Back→Front: Sheer White Stocking Lace & Skirt Hem",
+      "type": "raster",
+      "group": "5. Transparents (Colour Pass #5)",
+      "active": true,
+      "gpuMs": 0.0696,
+      "reads": [
+        "shadow_4k",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/15_stocking_lace_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.32031,
+            3.29883,
+            2.625,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Character 2-Pass Sheer Lace",
+      "notes": "大腿白色丝袜顶端半透蕾丝口与衬裙透明花边：正面 Pass (EID 4178) 专门切换到 544 条指令的 PS 6820，在透明薄纱上叠加各向异性高光与丝袜边缘菲涅耳过渡。",
+      "eventId": "EID 4075..4178",
+      "drawCount": 4,
+      "geometry": "Gem cover (204×2) + Stocking top & skirt lace (4,284×2)",
+      "shaders": "PS 6813 (Back) → PS 6820 (Front: Anisotropic GGX + Sheer Stocking Fresnel!)",
+      "renderState": "AlphaClip + AlphaBlend, Back-then-Front Sorting"
+    },
+    {
+      "index": 38,
+      "name": "2-Pass Inner Lace Frill, VFX & Final MSAA Resolve",
+      "type": "raster",
+      "group": "5. Transparents (Colour Pass #5)",
+      "active": true,
+      "gpuMs": 0.2134,
+      "reads": [
+        "shadow_4k",
+        "scene_depth",
+        "rt0_color"
+      ],
+      "writes": [
+        "rt0_color",
+        "rt1_normal"
+      ],
+      "snapshots": [
+        {
+          "resource": "rt0_color",
+          "image": "textures/16_cp5_resolved_rt0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            4.32031,
+            3.29883,
+            2.625,
+            1.0
+          ]
+        },
+        {
+          "resource": "rt1_normal",
+          "image": "textures/16_cp5_resolved_rt1.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "bias": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "channels": 4,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            0.49804
+          ],
+          "max": [
+            1.0,
+            1.0,
+            1.0,
+            0.49804
+          ]
+        }
+      ],
+      "passType": "Transparent Resolve",
+      "notes": "完成内层褶边蕾丝与场景粒子后，将包含全部半透明层的 4×MSAA RT0/RT1/RT2 最终解析至单采样纹理。试着在 RT1 上单独点亮 B 或 A 通道（Shift+点击），查看 SSAO 豁免掩码与逐材质 Bloom 权重。",
+      "eventId": "EID 4213..4294",
+      "drawCount": 8,
+      "geometry": "Inner lace (1,536×2) + 6 particle/VFX draws + 3× ResolveSubresource"
+    },
+    {
+      "index": 39,
+      "name": "Custom TAA (5-Tap Velocity Dilation) + Temporal Bloom Mask",
+      "type": "raster",
+      "group": "6. Post-Processing & 4K UI",
+      "active": true,
+      "gpuMs": 0.1539,
+      "reads": [
+        "rt0_color",
+        "rt1_normal",
+        "rt2_velocity",
+        "scene_depth",
+        "taa_history"
+      ],
+      "writes": [
+        "taa_color",
+        "bloom_mask"
+      ],
+      "snapshots": [
+        {
+          "resource": "taa_color",
+          "image": "textures/17_taa_color.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            3.43555,
+            2.49805,
+            2.14453,
+            1.0
+          ]
+        },
+        {
+          "resource": "bloom_mask",
+          "image": "textures/17_bloom_mask.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "linear",
+          "scale": [
+            0.0195312,
+            0,
+            0,
+            1
+          ],
+          "bias": [
+            1.0,
+            0,
+            0,
+            1
+          ],
+          "channels": 1,
+          "isDepth": false,
+          "topDown": true,
+          "min": [
+            1.0,
+            0,
+            0,
+            1
+          ],
+          "max": [
+            1.019531,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "passType": "TemporalAA + BloomWeightFilter",
+      "notes": "在 4×MSAA 之上叠加自定义 TAA：十字 5 点最长蒙皮运动向量膨胀 + Karis 亮度加权 1.5σ 方差裁剪 + 自适应锐化；同时将 RT1.w 逐材质泛光倍率做帧间平滑输出至 TemporalBloomMask (6378)。",
+      "eventId": "EID 4318..4360",
+      "drawCount": 3,
+      "shaders": "VS 1810 / PS 1811 (TAA + CAS Sharpen), PS 1813 (Depth History Copy)"
+    },
+    {
+      "index": 40,
+      "name": "5-Level Pyramid Bloom (1168×624 → 73×39 → 584×312)",
+      "type": "raster",
+      "group": "6. Post-Processing & 4K UI",
+      "active": true,
+      "gpuMs": 0.0674,
+      "reads": [
+        "taa_color",
+        "bloom_mask"
+      ],
+      "writes": [
+        "bloom_mip0",
+        "bloom_mip1"
+      ],
+      "snapshots": [
+        {
+          "resource": "bloom_mip1",
+          "image": "textures/18_bloom_mip1.png",
+          "width": 584,
+          "height": 312,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            0.0625,
+            0.05371,
+            0.04688,
+            1.0
+          ]
+        },
+        {
+          "resource": "bloom_mip0",
+          "image": "textures/18_bloom_mip0.png",
+          "width": 1168,
+          "height": 624,
+          "encoding": "rgbe",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            0.8125,
+            0.8125,
+            0.8125,
+            1.0
+          ]
+        }
+      ],
+      "passType": "PyramidBloom (8 Passes)",
+      "notes": "R11G11B10_FLOAT 五级泛光金字塔：首层 Prefilter 直接乘以 TemporalBloomMask (6378)，最终同时保留 Mip1 (584×312) 与 Mip0 (1168×624) 两级供 UberPost 双层叠加。",
+      "eventId": "EID 4381..4493",
+      "drawCount": 8,
+      "shaders": "PS 1819 (Prefilter × BloomMask) → PS 1825 (4× Downsample) → PS 1843 (3× Upsample)"
+    },
+    {
+      "index": 41,
+      "name": "UberPost: Dual Bloom + ACEScct 3D LUT + 4K Upscale",
+      "type": "raster",
+      "group": "6. Post-Processing & 4K UI",
+      "active": true,
+      "gpuMs": 0.0906,
+      "reads": [
+        "taa_color",
+        "scene_depth",
+        "bloom_mip1",
+        "bloom_mip0",
+        "grading_lut"
+      ],
+      "writes": [
+        "post_4k"
+      ],
+      "snapshots": [
+        {
+          "resource": "post_4k",
+          "image": "textures/19_uberpost_4k.png",
+          "width": 1280,
+          "height": 684,
+          "encoding": "srgb8",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            1.0,
+            0.97345,
+            0.93869,
+            1.0
+          ]
+        }
+      ],
+      "passType": "Colour Pass #6 (UberPost)",
+      "notes": "合并双级 Bloom、暗角、局部球体曝光调节与 ACEScct 1024×32 3D LUT 色调映射，同时从内部 2337×1248 一次性上采样输出至原生 3832×2046 缓冲。",
+      "eventId": "EID 4519",
+      "drawCount": 1,
+      "geometry": "Fullscreen quad (2337×1248 → 3832×2046)",
+      "shaders": "VS 6409 / PS 6410 (422 instructions: Bloom + Vignette + LinearToLogC 3D LUT)"
+    },
+    {
+      "index": 42,
+      "name": "Native 4K UI Overlay & Swapchain Present",
+      "type": "raster",
+      "group": "6. Post-Processing & 4K UI",
+      "active": true,
+      "gpuMs": 0.2787,
+      "reads": [
+        "post_4k"
+      ],
+      "writes": [
+        "backbuffer"
+      ],
+      "snapshots": [
+        {
+          "resource": "backbuffer",
+          "image": "textures/20_final_present.png",
+          "width": 1280,
+          "height": 684,
+          "encoding": "srgb8",
+          "channels": 3,
+          "topDown": true,
+          "min": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      ],
+      "passType": "UI Canvas + FinalBlit",
+      "notes": "在 3832×2046 原生 4K 分辨率下绘制整备室角色属性面板、技能图标与按钮文字（文字边缘完全不受 3D 61% 渲染比例影响），最后 Blit 上屏 Present。",
+      "eventId": "EID 4522..5061",
+      "drawCount": 42,
+      "shaders": "PS 465 (UGUI) → PS 201 (Final Blit)"
+    }
+  ]
+}

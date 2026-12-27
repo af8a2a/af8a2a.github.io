@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { groupGpuMs, type TreeGroup, type TreeNode } from '../../../lib/frame-capture/model';
 import type { PassType } from '../../../lib/frame-capture/types';
 
@@ -21,11 +21,41 @@ export default function PassTree({ tree, selected, onSelect }: Props) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const listRef = useRef<HTMLDivElement>(null);
 
-  // Keep the selected row visible when navigating with the keyboard.
+  const allGroupKeys = useMemo(() => {
+    const keys: string[] = [];
+    const walk = (nodes: TreeNode[]) => {
+      for (const n of nodes) {
+        if (n.kind === 'group') {
+          keys.push(n.key);
+          walk(n.children);
+        }
+      }
+    };
+    walk(tree);
+    return keys;
+  }, [tree]);
+
+  // Keep the selected row visible (and auto-expand ancestor groups if needed) when stepping.
   useEffect(() => {
-    const row = listRef.current?.querySelector<HTMLElement>(`[data-pos="${selected}"]`);
-    row?.scrollIntoView({ block: 'nearest' });
-  }, [selected]);
+    setCollapsed((prev) => {
+      let changed = false;
+      const next = new Set(prev);
+      const expandContaining = (nodes: TreeNode[]) => {
+        for (const n of nodes) {
+          if (n.kind === 'group' && containsPos(n, selected)) {
+            if (next.delete(n.key)) changed = true;
+            expandContaining(n.children);
+          }
+        }
+      };
+      expandContaining(tree);
+      return changed ? next : prev;
+    });
+    requestAnimationFrame(() => {
+      const row = listRef.current?.querySelector<HTMLElement>(`[data-pos="${selected}"]`);
+      row?.scrollIntoView({ block: 'nearest' });
+    });
+  }, [selected, tree]);
 
   const toggle = (key: string) =>
     setCollapsed((prev) => {
@@ -69,12 +99,12 @@ export default function PassTree({ tree, selected, onSelect }: Props) {
           onClick={() => onSelect(pos)}
           style={pad}
           aria-current={isSel ? 'true' : undefined}
-          className={`flex w-full items-center gap-2 py-1 pr-2 text-left text-[13px] ${
+          className={`flex w-full items-center gap-1.5 py-1 pr-2 text-left text-[13px] ${
             isSel ? 'bg-accent/20 text-ink' : 'text-muted hover:bg-white/5 hover:text-ink'
           } ${pass.active ? '' : 'opacity-45'}`}
-          title={pass.active ? pass.passType ?? pass.name : `${pass.name} (inactive)`}
+          title={pass.active ? [pass.eventId, pass.passType ?? pass.name].filter(Boolean).join(' · ') : `${pass.name} (inactive)`}
         >
-          <span className="w-3" />
+          <span className="w-5 shrink-0 text-right font-mono text-[10px] text-faint">{pos + 1}</span>
           <span className={`flex size-4 shrink-0 items-center justify-center rounded-sm font-mono text-[10px] font-bold ${badge.className}`} title={badge.title}>
             {badge.label}
           </span>
@@ -86,8 +116,22 @@ export default function PassTree({ tree, selected, onSelect }: Props) {
     });
 
   return (
-    <div ref={listRef} className="h-full overflow-y-auto py-1 [scrollbar-width:thin]" role="tree" aria-label="Render passes">
-      {render(tree, 0)}
+    <div className="flex h-full flex-col">
+      {allGroupKeys.length > 0 && (
+        <div className="flex items-center justify-between border-b border-line/60 px-2.5 py-1 text-[11px] text-faint">
+          <span>事件层级 (Event Hierarchy)</span>
+          <button
+            type="button"
+            onClick={() => setCollapsed((prev) => (prev.size > 0 ? new Set() : new Set(allGroupKeys)))}
+            className="text-muted hover:text-ink"
+          >
+            {collapsed.size > 0 ? '展开全部' : '折叠分组'}
+          </button>
+        </div>
+      )}
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-1 [scrollbar-width:thin]" role="tree" aria-label="Render passes">
+        {render(tree, 0)}
+      </div>
     </div>
   );
 }

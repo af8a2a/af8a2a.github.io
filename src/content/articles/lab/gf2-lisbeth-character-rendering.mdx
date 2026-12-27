@@ -1,0 +1,339 @@
+---
+title: 《少女前线 2：追放》角色渲染整帧拆解：PBR 驱动 4 行 Ramp、面部 SDF 与刘海 Stencil 管线
+description: 基于莉丝贝特（Lisbeth）整备室实机 D3D11 截帧与 DXBC 反汇编，逐阶段还原 4×MSAA 3-MRT 架构、峰值归一化 GGX 四行 Ramp LUT、4 通道面部 SDF、10-Draw 刘海投影与眉眼穿透，以及角色免疫 XeGTAO 的工程细节。
+date: 2026-12-27
+tags: [Character Rendering, Stylized PBR, NPR, RenderDoc, Reverse Engineering, Unity URP]
+cover: /images/gf2-lisbeth/hero_capture.jpg
+draft: true
+---
+
+import Gallery from '../../../components/Gallery.astro';
+import FrameTimeChart from '../../../components/react/FrameTimeChart.tsx';
+import ImageCompare from '../../../components/react/ImageCompare.tsx';
+import FrameDebugger from '../../../components/react/frame-debugger/FrameDebugger.tsx';
+
+export const frameTimings = [
+  { name: 'Main Scene Opaque Env (CP3)', ms: 2.367, detail: 'EID 1665..2584 · 187 Draws · 机库不透明环境前向 3-MRT' },
+  { name: 'Planar Reflection (CP1 + CP2)', ms: 1.563, detail: 'EID 1..1137 · 2048×2048 地板平面反射（其中角色下半身 4 网格占 0.246 ms）' },
+  { name: 'Character Cloth / Skin / Weapon', ms: 0.485, detail: 'EID 2627..2946 · 17 Draws · 标准 4-Row PBR-Ramp / 皮靴各向异性 / 11-SRV 视差宝石' },
+  { name: 'Scene Transparents & VFX (CP5)', ms: 0.381, detail: 'EID 3759..3970 & 4272..4294 · 29 Draws · 场景半透明与交互全息图标' },
+  { name: 'Character Backface Outline', ms: 0.308, detail: 'EID 3308..3564 · 20 Draws · 切线空间平滑法线 + 1080p 自适应像素宽度钳位' },
+  { name: 'XeGTAO Compute (3 Dispatches)', ms: 0.299, detail: 'EID 3660..3684 · 半分辨率 Hilbert+R2 地平线积分 + 双边可分离上采样' },
+  { name: 'Native 4K UI + Final Blit', ms: 0.279, detail: 'EID 4522..5061 · 42 Draws · 3832×2046 原生分辨率 UI 叠加' },
+  { name: 'Main 4K Character Shadow Map', ms: 0.266, detail: 'EID 1155..1373 · 19 Draws · 4096×4096 R16 角色专属主光阴影' },
+  { name: 'Additional 512 Top Shadow Map', ms: 0.233, detail: 'EID 1381..1626 · 22 Draws · 512×512 R16 机库顶光阴影（含角色 19 Draws）' },
+  { name: 'Skybox + MSAA / Depth Resolves', ms: 0.229, detail: 'EID 3570..3646 · 4×MSAA Color/Normal/Velocity 与深度解析' },
+  { name: 'Character 2-Pass Transparents', ms: 0.187, detail: 'EID 4008..4245 · 8 Draws · 毛绒边 / 白丝蕾丝口 Back→Front 双 Pass' },
+  { name: 'Custom TAA + Bloom Mask', ms: 0.154, detail: 'EID 4318..4360 · 5-tap 速度膨胀 + 1.5σ 方差裁剪 + 帧间 Bloom 权重平滑' },
+  { name: 'Character Face / Hair / Eye / Stencil', ms: 0.150, detail: 'EID 2981..3278 · 10 Draws · 4 通道面部 SDF + 刘海偏移 Stencil 投影 + 眉眼穿透' },
+  { name: 'SSAO + Dual Height Fog Composite', ms: 0.134, detail: 'EID 3703..3725 · RT1.z >= 0.495 角色自动免疫屏幕空间 AO' },
+  { name: 'ACEScct 3D LUT + 4K Upscale', ms: 0.091, detail: 'EID 4519 · 1024×32 LogC LUT 色调映射并从 2337×1248 上采样至 3832×2046' },
+  { name: '5-Level Pyramid Bloom', ms: 0.067, detail: 'EID 4381..4493 · 8 Passes · R11G11B10_FLOAT 1168×624 → 73×39 → 584×312' },
+];
+
+《少女前线 2：追放》在二次元 3D 角色渲染中有一个非常鲜明的辨识度：**皮革、金属、丝袜与枪械木托拥有扎实且遵守能量守恒的物理微表面质感，但角色面部、发丝高光和明暗交界线又完全符合日系插画的干净色块与线条审美**。
+
+为了搞清楚这套“写实 PBR 与二次元 NPR 耦合”在工程上究竟如何落地，本文基于整备室角色总览界面**莉丝贝特（Lisbeth）**的一帧实机 RenderDoc 截帧（Direct3D 11 · 输出分辨率 `3832×2046` · 内部 3D 分辨率 `2337×1248` `4× MSAA`），通过逐 Pass 缓冲提取与全部核心 Shader 的 DXBC 汇编反推，完整拆解其角色渲染管线。
+
+![莉丝贝特整备室实机截帧全景（3832×2046 Swapchain 输出）](/images/gf2-lisbeth/hero_capture.jpg)
+
+## 一、整帧架构全景与 GPU 耗时分布
+
+从 API 调用序列来看，项目底层基于 **Unity URP 深度定制的 Forward+ 多渲染目标（4× MSAA + 3 MRT）前向管线**。整帧共 **567 个 Action**（529 个 Draw Call、3 个 Compute Dispatch、16 次 Clear），3D 场景以约 **61% 动态渲染比例（`2337×1248`）** 完成抗锯齿与后处理，最后在色调映射阶段放大至原生 `3832×2046` 再叠加 4K UI：
+
+```text
+整帧渲染主链路（Total: 567 Actions · 7.212 ms）
+├─ 1. 地板平面反射 Colour Pass #1 & #2 (2048×2048 RGBA8, EID 32..1137, 1.563 ms)
+│     └─ 含角色下半身 4 个子网格 × 4 阶段（轮廓预写 → 无阴影简化 PBR-Ramp → 简化描边, 0.246 ms）
+├─ 2. 双阴影贴图 Depth-only Pass #1 & #2 (Reverse-Z R16_UNORM, 0.499 ms)
+│     ├─ Main Light 4K 角色专属阴影 (4096×4096, EID 1155..1373, 19 Draws 全为角色+步枪, 0.266 ms)
+│     └─ Additional Top Light 阴影 (512×512, EID 1381..1626, 19 角色 + 3 环境 Draws, 0.233 ms)
+├─ 3. ACEScct 3D LUT 预烘焙 (1024×32 RGBA16F, EID 1662, 8× 1D 曲线合成, 0.010 ms)
+├─ 4. 主场景前向 3-MRT Pass #3 (2337×1248 4×MSAA: RT0 Color + RT1 OctNormal/Flags + RT2 Velocity + D32S8)
+│     ├─ 4a. 机库不透明环境 (EID 1718..2584, 187 Draws, 2.367 ms)
+│     ├─ 4b. 角色服装 / 皮靴 / 皮肤 / 步枪 / 11-SRV 宝石 (EID 2627..2946, 17 Draws, 0.485 ms)
+│     ├─ 4c. 面部 4 通道 SDF / 头发 / 眼球 / 刘海偏移 Stencil / 眉眼穿透 (EID 2981..3278, 10 Draws, 0.150 ms)
+│     └─ 4d. 角色倒法线外扩描边 (EID 3308..3564, 20 Draws, 0.308 ms)
+├─ 5. MSAA Resolve + Intel XeGTAO (Compute Pass #1, 3 Dispatches, 1169×624 → 2337×1248 R8, 0.299 ms)
+├─ 6. SSAO 合成 + 双层指数高度雾 (EID 3703, 按 RT1.z >= 0.495 自动豁免角色自身 SSAO, 0.134 ms)
+├─ 7. 半透明 3-MRT Pass #5 (2337×1248 4×MSAA)
+│     └─ 角色毛绒下摆 / 白丝蕾丝口 / 褶边 2-Pass Back→Front 渲染 (EID 4008..4245, 8 Draws, 0.187 ms)
+└─ 8. 自定义 TAA + 帧间 Bloom Mask (EID 4318) → 5 级 Bloom (EID 4381..4493) → Tonemap & 4K Upscale (EID 4519) → UI
+```
+
+整帧实测 GPU 总耗时为 **`7.212 ms`**。其中**莉丝贝特角色直接相关的全部 Pass（含平面反射中的角色子集、4K/512 双阴影、主相机不透明着色、面部/头发/眉眼 Stencil 序列、20 次外扩描边及 8 次双面半透明）合计约 `1.88 ms`（占整帧 26.1%）**，主相机角色本体仅耗时 **`1.13 ms`**：
+
+<FrameTimeChart
+  client:visible
+  title="gf2_Lisbeth.rdc 整帧各阶段 GPU 实测耗时拆分（Total: 7.212 ms）"
+  caption="Direct3D 11 · 内部 2337×1248 4×MSAA → 输出 3832×2046 · RenderDoc EventGPUDuration 实测"
+  targets={[]}
+  data={frameTimings}
+/>
+
+### 交互式单步截帧查看器（43 步实机 RenderDoc 快照）
+
+为了直观观察每一件服饰、面部 SDF、硬件 `D32S8` Stencil 遮罩以及后处理在单帧内的真实组装过程，下方嵌入了从 `gf2_Lisbeth.rdc` 直接导出的 **43 步单步截帧调试器**（覆盖整帧全部阶段，并将角色不透明子网格与头部 10-Draw 序列拆解到了逐 Draw Call 粒度，同时提供头部 `440×416` 原生 `1:1` 特写缓冲）：
+
+- **逐 Draw 拆解全身服饰与 96 面视差宝石（`Step 8..21`）**：在左侧事件树点选 `3b. Character Cloth, Skin & Weapon` 下的第 8 步，点击工具栏 **`Δ 高亮`**（或按快捷键 `D`），再连按 `▶`（或点 `⏵` 自动单步回放），即可看到披风、白灯笼袖、百褶裙、各向异性黑皮靴、金色肩绳以及 `Step 18 (EID 2796)` 仅占 58 个屏幕像素的颈圈蓝宝石逐件绘制到 `RT0_SceneColor`。
+- **1:1 观察刘海 Stencil 投影与眉眼穿透（`Step 22..31`，默认定位在 `Step 30`）**：在纹理下拉框切换 `RT0_HeadCloseup_1x` 与 `Stencil_HeadCloseup_1x`——特别是切到 `Step 27 (EID 3149)` 查看 `Stencil_HeadCloseup_1x`，可以直接看到该 Draw Call 在不改写任何颜色的情况下，在额头与眼周写入了灰白色的 **`201` 号刘海偏移阴影模板**；随后按 `▶` 到 `Step 30 (EID 3239)` 切回 `RT0_HeadCloseup_1x` 并开启 `Δ 高亮`，就能看到精确命中该模板的暖调皮肤暗影。
+- **探查 `RT1` 跨阶段信号编码（`Step 7 / 32 / 39`）**：切换到 `RT1_OctNormalFlags`，按住 `Shift` 点击工具栏 **`B`** 或 **`A`** 通道单独显示（或按数字键 `1–4`），直接检视 `RT1.z` 的角色 SSAO 豁免掩码与 `RT1.w` 的逐材质 Bloom 倍率。
+- **验证角色单向豁免 XeGTAO（`Step 34 → 35`）**：先看 `Step 34` 原始 `XeGTAOTex` 中裙褶与下巴的浓重环境遮蔽，再步进到 `Step 35` 打开 **`Δ 高亮`**，验证机库墙角与靴底地板被压暗的同时，角色本体像素完全不受屏幕空间 AO 污染。
+
+<FrameDebugger
+  client:only="react"
+  src="/captures/gf2-lisbeth/capture.json"
+  initialPass={29}
+  initialResource="rt0_head_1x"
+  height={680}
+  fullPageHref="/frame-debugger/gf2-lisbeth/"
+/>
+
+## 二、前向 3-MRT 通道设计与角色信号复用
+
+既然走的是 `4× MSAA` 前向管线，为什么 `Colour Pass #3` 与 `Colour Pass #5` 还要同时绑定 **3 张 Color Render Target**？反汇编所有角色与后处理 Pixel Shader 的 `o0 / o1 / o2` 输出后，可以看到一套非常紧凑的跨阶段信号编码：
+
+| 缓冲目标 | 资源 ID (MSAA → Resolve) | 像素格式 | 通道编码与跨 Pass 用途 |
+| :--- | :--- | :--- | :--- |
+| **RT0** | `4406` → `4409` | `RGBA16F` | `RGB`：线性 HDR 直接光 + 间接光颜色；`A`：不透明写 `1.0`，半透明写材质 Alpha。 |
+| **RT1** | `4413` → `4416` | `RGBA8` | `RG`：**八面体编码世界法线**（`PackNormalOctQuadEncode`），供 `CS 759` 重建视角空间法线计算 XeGTAO。<br/>`B` (`o1.z`)：**角色 SSAO 豁免标记位**（环境 `< 0.495`；角色常规材质 `0.498`、描边 `0.499`、眼球 `0.999`）。<br/>`A` (`o1.w`)：**逐材质泛光倍率编码**（`0.5 - 0.5 * bloomScale`），送入 TAA 做时域滤波后驱动 Bloom 预过滤。 |
+| **RT2** | `4420` → `4423` | `RGBA16F` | `RG`：**蒙皮逐像素屏幕运动向量**。角色 VS 同时接收当前帧顶点 `v0` 与上一帧蒙皮位置流 `v5/v7`，经新旧帧 MVP 投影作差并扣除 TAA Jitter，供 `EID 4318` 做 5-tap 最大速度膨胀。 |
+| **Depth/Stencil** | `4427` → `4446` | `D32S8` | Reversed-Z 深度缓冲 + 8-bit Stencil（专门协调面部与前刘海投影的区域裁剪）。 |
+
+拖动下方滑块可以 1:1 对比同一帧解析出的 **`RT1` 八面体世界法线缓冲**与 **`TAA` 后 HDR 场景画面**——注意角色脸部完全不带法线贴图高频起伏，而是经过球面化平滑修正的干净法线过渡，而胸甲、皮靴与步枪则保留了极其锐利的法线细节：
+
+<ImageCompare
+  client:visible
+  before="/images/gf2-lisbeth/rt1_oct_normal.jpg"
+  after="/images/gf2-lisbeth/rt0_taa_scene.jpg"
+  beforeLabel="RT1.rgb: Octahedral World Normal"
+  afterLabel="Post-TAA Shaded Scene (RT0 → 4535)"
+  alt="RT1 八面体世界空间法线与着色结果 1:1 对比"
+/>
+
+## 三、双阴影贴图与“投射但不受脏”的 XeGTAO 角色隔离
+
+### 1. 4K 角色专属主光阴影 + 512 垂直顶光阴影
+
+二次元角色最怕粗糙锯齿状的自阴影落在胸口、裙褶或手指上。截帧中的两张 `R16_TYPELESS` 阴影贴图分工非常明确：
+
+- **`Depth-only Pass #1`（`ResourceId::6758`，`4096×4096`，19 Draws，`0.266 ms`）**：整张 4K 阴影图**只画莉丝贝特本体和步枪**（包含 18 个不透明网格 + `EID 1180` 带 AlphaTest 的斗篷下摆毛绒边 `idx=31824`），主光正交视锥紧贴单人包围盒，配合 URP 高质量 **9-tap 5×5 Tent Filter PCF**，让枪管、披风和手指投下的阴影边缘既锐利又平滑。
+- **`Depth-only Pass #2`（`ResourceId::6382`，`512×512`，22 Draws，`0.233 ms`）**：机库正上方垂直向下的聚光灯阴影（同样包含全部 19 个角色网格 + 3 个机库网格），在 Additional Lights 循环中同样使用 9-tap Tent PCF 采样，补足发顶、帽檐与裙摆下方的纵向体积感。
+
+<Gallery
+  columns={2}
+  items={[
+    {
+      src: '/images/gf2-lisbeth/shadow_4k_main.jpg',
+      title: '4096×4096 角色专属主光阴影 (ResourceId::6758)',
+      desc: 'Depth-only Pass #1 · 19 Draws（含斗篷毛边 AlphaTest）· Reversed-Z 局部放大',
+    },
+    {
+      src: '/images/gf2-lisbeth/shadow_512_top.jpg',
+      title: '512×512 正上方附加光阴影 (ResourceId::6382)',
+      desc: 'Depth-only Pass #2 · 22 Draws · 垂直俯视视角为角色提供顶光接触层次',
+    },
+  ]}
+/>
+
+### 2. XeGTAO 的“单向作用”技巧（`Compute Pass #1` → `EID 3703`）
+
+在 `Compute Pass #1` 中，`CS 759` 读取解析后的 `RT1` 法线与深度，用 **64×64 Hilbert 曲线空间索引 + R2 低差异序列**（DXBC 常数 `0.569840, 0.754878`）以及 `XeGTAO_FastAcos` 多项式（`-0.018729, 0.074261, -0.212114, 1.570729`）在半分辨率 `1169×624` 计算出地平线环境遮蔽，再经 `CS 760 / 761` 横纵两次双边滤波上采样到全分辨率 `R8`（`ResourceId::4456`）。
+
+观察下方对比图左侧的原始 XeGTAO 缓冲可以看到：**角色本身其实完整参与了 GTAO 深度与法线遮蔽计算**——因此靴底与机库地板交界处有非常自然的接触暗影，但与此同时，她的白衬裙褶皱、大腿根部与下巴也算出了浓重的屏幕空间黑影。如果直接把这张 AO 乘到角色身上，二次元皮肤和浅色布料立刻就会显得“脏”且有半分辨率噪点。
+
+秘密藏在 `EID 3703`（`PS 1793`，SSAO 与双层指数高度雾全屏合成 Shader）的第 4–11 条指令里：
+
+```hlsl
+// Reconstructed from post_cs_comp_1792_3703_Pixel.asm (lines 4-11)
+float materialFlag = RT1.Sample(sLinear, uv).z; // 角色统一写 0.498 / 0.499 / 0.999
+if (materialFlag < 0.495)
+{
+    float gtao = lerp(1.0, XeGTAOTex.Sample(sLinear, uv).r, _AOIntensity);
+    sceneColor.rgb *= gtao;
+}
+// 随后继续对所有像素（含角色）统一计算线性雾 + 双层指数高度雾
+```
+
+拖动滑块对比左右两侧：**机库墙角与靴底地板完整保留了角色投射出的 GTAO 接触阴影，而角色自身的脸部、大腿皮肤与白色裙摆通过 `RT1.z >= 0.495` 完全豁免了屏幕空间 AO**，角色内部折痕完全交给美术手绘可控的 `ORM.b` 贴图 AO：
+
+<ImageCompare
+  client:visible
+  before="/images/gf2-lisbeth/xegtao_raw_crop.jpg"
+  after="/images/gf2-lisbeth/xegtao_char_immune_crop.jpg"
+  beforeLabel="Raw XeGTAO Buffer (ResourceId::4456)"
+  afterLabel="Composite Output (RT1.z >= 0.495 角色豁免 SSAO)"
+  alt="原始 XeGTAO 缓冲与角色豁免 SSAO 后的最终合成对比"
+/>
+
+## 四、核心着色模型：PBR 驱动的 4 行 `256×16` Ramp LUT
+
+少前 2 角色材质最具代表性的设计，在于它**没有抛弃 Cook-Torrance GGX 微表面模型，而是把物理 PBR 计算出的漫反射、直接光高光、IBL 菲涅耳边缘光和附加光漫反射四项标量，分别重映射到一张 `256×16` `R16G16B16A16_FLOAT` HDR Ramp 贴图的 4 行色带上**。
+
+莉丝贝特全身共绑定了 **10 张独立的 `256×16` Ramp LUT**（按皮肤、脸部、发丝、深色布料、金属/通用、皮靴、毛绒边、白丝薄纱、步枪木托/金属分别定制）。将其全部导出后，可以清晰看到每张贴图纵向严格等分为 **4 条 4 像素高的色带**：
+
+![莉丝贝特全身 10 张 256×16 RGBA16F 四行 Ramp LUT 实测导出总览](/images/gf2-lisbeth/ramps_4row_sheet.webp)
+
+对照标准角色着色器 `PS 6774`（514 条 DXBC 指令）的反汇编结果，材质输入与 4 行 Ramp 的精确数学耦合关系如下：
+
+### 1. 贴图通道约定与等亮度球谐归一化
+
+- **基础贴图组**：`t3` 为 `BaseMap`（`BC7_SRGB`），`t4` 为双通道衍生法线（`nx = (R * A) * 2 - 1, ny = (1 - G) * 2 - 1`），`t5` 为 `ORM/Mask`（`R = Roughness`、`G = Metallic`、`B = Baked AO`、`A = Emissive / Dielectric SpecMask`）。
+- **防发灰的等亮度归一化球谐（Normalized-Luminance SH）**：在计算 L2 球谐环境光 `sh = EvaluateSH(N)` 后，所有角色 Shader 都支持一个风格化开关（`cb2[30].z > 0`）——先用 `sh_L0 + 0.3333 * sh_L2_z` 求出探针的各向同性平均亮度，再将 `sh` 的亮度强制归一化到该均值：
+
+```hlsl
+// Reconstructed from PS 6774 (lines 160-185) & Face PS 6783 (lines 128-152)
+float3 sh = max(EvaluateSH9(float4(N, 1.0)), 0.001);
+float3 avgIrradiance = unity_SHAr_w_rgb + 0.3333 * float3(unity_SHBr.z, unity_SHBg.z, unity_SHBb.z);
+float lumaSH  = dot(sh, float3(0.212673, 0.715152, 0.072175));
+float lumaAvg = dot(avgIrradiance, float3(0.212673, 0.715152, 0.072175));
+float3 stylizedSH = _NormalizeSH ? (sh / lumaSH) * lumaAvg : sh;
+float3 indirectDiffuse = diffuseColor * stylizedSH * orm.b;
+```
+
+这一步非常巧妙：**它保留了场景 Light Probe 在不同朝向上的冷暖色相差异，却抹平了球谐探针上下的明暗光比**，确保二次元角色走进阴暗机库或背光角落时绝不会出现“阴阳脸”或下巴死黑。
+
+### 2. 四行 Ramp LUT 的精确采样逻辑（特别是 Row 1 峰值归一化 GGX）
+
+四条色带的纵向采样中心严格固定在 `v = 0.125 / 0.375 / 0.625 / 0.875`：
+
+1. **Row 0（`v = 0.125`）—— 主光漫反射与 SSS 明暗交界线**：
+   输入 `d = saturate(NdotL) * mainShadow`。观察上方导出图中的 `3818`（脸部）与 `6594`（身体大腿/双手皮肤），Row 0 在明暗交界处预烘焙了非常细腻的**暖橘红次表面散射过渡带**；而 `6588`（布料）则在暗部转向冷灰紫。采样后还会乘以 `min(1.0, d / max(d_avg, 6.1e-5))` 防止极暗处能量溢出。
+2. **Row 1（`v = 0.375`）—— 峰值归一化 GGX 镜面高光重映射（核心亮点）**：
+   如果直接把 GGX 的 `D * V` 当作 UV 去查 Ramp 表，粗糙表面峰值只有 `0.3`、光滑金属峰值高达 `500`，根本无法共用 `[0, 1]` 区间。`PS 6774`（第 199–251 行）的做法是**同步计算当前粗糙度下的理论高光峰值 `D_peak * V_peak`（即 `NdotH = 1` 处的值），将 `D * V` 归一化到 `[0, 1]` 查表后，再把物理峰值与 Schlick Fresnel 乘回来**：
+
+```hlsl
+// Reconstructed from cp3_main_6773_2627_Pixel.asm (lines 199-254)
+float a2 = roughness * roughness;
+float D      = min(GGX_D(NdotH, a2), 2048.0);
+float V      = min(SmithJointApprox_V(NdotL, NdotV, roughness), 1.0);
+float3 F     = FresnelSchlick(F0, LdotH);
+
+// 计算同粗糙度下的轴向理论峰值 (NdotH = 1)，将微表面高光响应归一化到 [0, 1]
+float D_peak = min(1.0 / (a2 * a2), 2048.0);             // (a2 / a2^2)^2
+float V_peak = min(SmithJointApprox_V(LdotH, VdotH, roughness), 1.0);
+float u_spec = saturate((D * V) / (D_peak * V_peak));
+
+// 查第 2 行 (v = 0.375) 艺术化高光曲线/偏色，再还原物理能量尺度！
+float3 specRamp = RampLUT.SampleLevel(sClamp, float2(u_spec, 0.375), 0).rgb;
+float3 specBRDF = clamp(D_peak * V_peak * F * specRamp, 0.0, 10.0);
+```
+
+这套公式兼顾了物理与美术控制：**粗糙度依然物理地决定高光光斑半径和总能量峰值，而美术可以在 Row 1 上把高光边缘画成硬朗的赛璐珞阶跃、柔滑的丝缎过渡，甚至像步枪 `3778` 那样直接画上金属烤蓝虹彩偏色**！
+
+3. **Row 2（`v = 0.625`）—— 顺光侧调制的 EnvBRDF 镜面边缘光**：
+   先执行标准的 UE4 `EnvBRDFApprox`（DXBC 出现标志性的 `-9.28 * NdotV` 拟合常数）得到 `(AB.x, AB.y)`；随后根据主光在相机右轴上的投影符号构造顺光侧方向 `sideDir = sign(dot(L, viewRight)) * cameraRight`，用 `Ramp(AB.x * saturate(dot(N, sideDir)), 0.625).r` 替换菲涅耳增益项去调制 `Cubemap`（`mip = roughness * 6.0`），让环境反射自动聚拢成顺光侧的精致边缘光。
+4. **Row 3（`v = 0.875`）—— 附加光漫反射色阶**：
+   在 URP Additional Lights 循环内，所有点光/聚光的 `NdotL * addShadow` 统一查第 4 行 `v = 0.875`，高光则继续复用第 2 行 `v = 0.375`。
+
+## 五、全身子网格拆解与特化材质（皮靴各向异性、丝袜菲涅耳与 96 面视差宝石）
+
+为了确认 `Colour Pass #3` 中角色区间（`EID 2627..3564`）每个 Draw Call 对应的具体服饰部件，我们对相邻 Draw Call 之间的 `RT0`（`sample=0`）做了逐帧像素差分，得到如下 28 步完整解剖图：
+
+![Colour Pass #3 角色全部不透明与面部/发丝子网格逐 Draw Call 像素差分定位](/images/gf2-lisbeth/submesh_cp3_opaque.jpg)
+
+除 11 个使用标准 `PS 6774` 的部件（披风肩部 `2627`、白灯笼袖 `2635`、深蓝百褶裙 `2643`、白衬裙 `2651`、大披风 `2725`、军帽 `2733`、靴扣 `2740`、黑胸甲 `2748`、金肩绳 `2756`、身体皮肤 `2872`、步枪 `2907`）和 2 个 AlphaClip 镂空部件（军帽金徽 `2829`、肩扣 `2837`，`PS 6781`）外，还有两类高规格特化材质值得单独拎出来看：
+
+### 1. 皮靴 / 丝绸 / 丝袜材质（`PS 6776`，633 条指令，`EID 2686 / 2694 / 2946` + 半透明白丝口 `PS 6820`）
+
+这套 Shader 在标准 4-Row PBR-Ramp 基础上叠加了三项织物与皮革特性：
+
+- **Burley 各向异性 GGX**：当各向异性参数 `abs(cb2[31].x) > 0.001` 时，沿切线/副切线拆分 `ax = a2 * (1 + aniso)` 与 `ay = a2 * (1 - aniso)`，在莉丝贝特过膝黑色长筒皮靴（`EID 2694`）与鞋头（`2686`）上拉出纵向皮革高光带。
+- **丝袜 / 薄纱视角厚度色移（Denier Fresnel）**：通过 `diffuseColor *= lerp(_EdgeColor, _CenterColor, pow(NdotV, _RimPower))` 模拟织物在正面透肤、掠射角纤维变厚变暗的光学现象（在后面 `Colour Pass #5` 的白色蕾丝长袜口 `EID 4178` 上同样启用了透明变体 `PS 6820`）。
+- **导数抗锯齿双层视差微闪（Glitter）**：支持沿切线空间视线正负双向偏移采样微闪法线/噪点图，并专门用 `1.0 - 50.0 * (abs(ddx(NdotV)) + abs(ddy(NdotV)))` 在曲率剧烈变化处自动压制闪烁。
+
+### 2. 96 个三角形配 11 张 SRV 的颈圈蓝宝石（`PS 6778`，742 条指令，`EID 2796`）
+
+整帧指令数最长的角色 Pixel Shader 竟然落在 `EID 2796`（`idx=288`，仅 96 个三角形，屏幕占比仅 58 个像素）——也就是莉丝贝特颈圈正中央那颗不起眼的深蓝色宝石胸针。反汇编显示它实现了完整的珠宝多层光学：
+
+1. 将视线变换到切线空间，采样高度图 `t8`（`128×128`）执行系数为 `0.35` 的**内部切面视差折射偏移**，染色出宝石内芯；
+2. 用视差偏移后的 UV 采样内部切面法线 `t5`，转到视角空间采样第一层 **MatCap `t4`** 并做三次方增强（`matcap³`），模拟宝石内部火彩；
+3. 用外表面法线二次采样 **MatCap `t4`**，乘以 `(1 - NdotV)^(5 * p)` 模拟玻璃表层清漆菲涅耳，最后再叠加粗糙度 Mip 调制的 `Cubemap` 环境反射。
+
+## 六、面部 4 通道 SDF、刘海 Stencil 投影与“眉眼透刘海”10-Draw 编排
+
+角色头部（`EID 2981..3278`）虽然只有 **10 个 Draw Call、总耗时仅 `0.150 ms`**，却是整套二次元表现力的精髓所在。
+
+先拖动下方滑块，1:1 观察 **`EID 3129`（仅完成面部 SDF、眼球与不透明前刘海）** 与 **`EID 3594`（走完后续 Stencil 刘海投影、眉眼穿透与平滑法线描边并解析 MSAA）** 之间的细节跃升——重点留意**额头与眼睑上方落下的暖粉色刘海阴影、半透明穿透刘海的纤细眉眼线条，以及鼻尖/下巴/帽徽边缘极细的自适应描边**：
+
+<ImageCompare
+  client:visible
+  before="/images/gf2-lisbeth/face_before_stencil.jpg"
+  after="/images/gf2-lisbeth/face_after_stencil_outline.jpg"
+  beforeLabel="EID 3129: 基础面部 SDF + 不透明前刘海"
+  afterLabel="EID 3594: + 刘海 Stencil 投影 + 眉眼穿透 + 自适应描边"
+  alt="莉丝贝特面部管线分步对比：基础着色 vs 叠加刘海 Stencil 投影、眉眼穿透与外扩描边"
+/>
+
+结合 DXBC 反汇编与逐事件像素差分，这 10 个 Draw Call 的精密状态机配合如下：
+
+### 1. 一图四用的面部 SDF 贴图（`PS 6783`，`EID 2981` 面部 + `EID 3012` 眼眶/上睑底槽）
+
+面部绑定的 `ResourceId::3808`（`1024×1024 BC7_UNORM`）并不是单通道距离场，而是一张 **4 通道复合面部光学图**：
+
+- **专属面光方向覆写与仰角保护**：用角色专属面光向量 `cb0[2789].xyz` 按权重 `w` 插值主光方向，变换到头部局部空间取水平分量 `(Lx, Lz)`，并向正前方 `(0, 1)` 做仰角夹紧（`cb2[36].z`），防止顶光或大背光导致面部 SDF 崩坏。
+- **`R / A` 通道 —— 左右对称环绕平滑 SDF 阴影**：同时采样 `(u, v)` 与镜像 `(1 - u, v)`，利用 `A` 通道区分正背半区、按 `Lx < 0` 镜像翻转，以阈值柔化宽度 `cb2[17].x` 计算平滑阴影因子，再乘上 4K Shadow Map 的自阴影并送入脸部 Ramp `3818` 的第 1 行（`v = 0.125`）。甚至在 Additional Lights 循环里，若附加光是平行光，也会完整跑一遍面部 SDF！
+- **`G / B` 通道 —— 视角+灯光联动的二次元鼻尖/脸颊高光**：这是非常精妙的一步（`PS 6783` 第 236–274 行）——将 UV 沿 `-V.y * cb2[16].w` 做微小纵向视差偏移，把局部相机前向与灯光方向按 **`0.85 : 0.15`** 混合归一化后，同时检测 **`t4.b >= th && t4.g >= (1.0 - th)`**（其中 `th` 对应正面 45° 锥角 `saturate((-dir.z - 0.7071) * 3.4142)`）。只有同时落入 `G` 与 `B` 双重距离场窗口内的极小区域，才会点亮脸颊红晕旁与鼻尖的高光点！
+
+### 2. 零锯齿刘海投影与“眉眼透刘海”渲染时序（`EID 3051..3278`）
+
+如果用常规 Shadow Map 投射刘海在额头上的阴影，哪怕 4K 分辨率在特写镜头下也会出现深度偏移断裂或锯齿。直接读取 `ResourceId::4427`（`D32_FLOAT_S8X24_UINT`）的 8-bit 硬件 Stencil 通道可以看到，少前 2 设计了一套由 **`200 / 201 / 203 / 204` 四个模板值协同驱动**的精密状态机（可在上方交互式调试器的 `Step 22..30` 中选择 `Stencil_HeadCloseup_1x` 悬停读取真实整数值）：
+
+```text
+EID 2981       : [Face Pass 1] 绘制脸部主体（4 通道 SDF + Ramp 3818），硬件 Stencil 写入角色/面部基准值 200
+EID 3012       : [Eye Socket]  绘制眼眶内凹与上眼睑折痕（341 px），率先在硬件 Stencil 写入眉眼穿透窗口标记 204
+EID 3051       : [Back Hair]   绘制后发与两侧长发（PS 6786，高光图 6554 沿 -V.y 纵向滑动生成天使环），写入头发标记 203
+EID 3088       : [Eyes]        绘制眼球虹膜（253 px，VS 角膜凹陷视差），同样写入 Stencil = 204（与眼睑合计 594 px 眉眼窗口）
+EID 3129       : [Bangs #1]    不透明绘制前刘海颜色与深度，但采用 Stencil Keep——使被刘海遮住的眼眶海底下依然保留 Stencil = 204！
+EID 3149       : [Bangs Mask]  ColorMask 0 / 空 PS！11 条指令 VS 将刘海世界坐标偏移 (-0.0045 * L.x, -0.0075, 0)，将命中处 Stencil 200 → 201
+EID 3180       : [Eyelashes]   Alpha Blend 绘制上睫毛与眼线（PS 6797，保留 20% 环境光保底），穿透不透明前刘海
+EID 3203       : [Eyebrows]    正片叠底 lerp(1.0, tex * color, k) 绘制眉毛与上眼睑暗影（PS 6800）
+EID 3239       : [Face Pass 2] 测试 Stencil == 201 + 面部深度 ZTest LEqual（精确筛出 432 px 暴露皮肤并复位 201 → 200），查 Ramp 最暗端 u = 0.000061
+EID 3278       : [Bangs #3]    测试 Stencil == 204（仅命中刘海与眉眼窗口交叠的 62 px），Alpha Blend 半透明叠回一层前刘海柔和压低穿透眉眼对比度
+```
+
+看 `EID 3149` 的顶点着色器（`VS 6792`），总共只有短短 11 条汇编指令：
+
+```hlsl
+// Reconstructed verbatim from cp3_bangs_stencil_6792_3149_Vertex.asm
+float3 worldPos = mul(unity_ObjectToWorld, float4(v.positionOS, 1.0)).xyz;
+worldPos += float3(_MainLightDirWS.x * -0.0045, -0.0075, 0.0); // 随水平光向偏移 4.5mm + 固定向下偏移 7.5mm
+o.positionCS = mul(UNITY_MATRIX_VP, float4(worldPos, 1.0));
+```
+
+随后 `EID 3239`（`PS 6802`）并不是简单地在脸上叠一层半透明黑块，而是**正儿八经地重新跑一遍脸部材质（包含法线贴图、等亮度 SH 与 Cubemap IBL），只是把漫反射 Ramp 的采样坐标硬编码为 `float2(0.000061, 0.125)`（即皮肤 Ramp 最左侧纯暗部色）**。这样算出来的刘海投影不仅边缘无限锐利、零 Shadow Acne，而且色调与脸部自身的 SSS 阴影实现 100% 物理无缝衔接！
+
+## 七、1080p 基准自适应平滑法线描边（`EID 3308..3564`，20 Draws）
+
+在 `Colour Pass #3` 末尾，除眼球、眉睫与手指细件（`EID 2946`）外的全部 **20 个角色与步枪子网格**依次使用 `VS 6729 / PS 6730` 绘制背面外扩（Inverted-Hull）描边（总耗时 `0.308 ms`）。反汇编 `VS 6729`（154 条指令）可以看到四处非常成熟的工业级防崩细节：
+
+1. **切线空间平滑法线烘焙于顶点色 `RGB`**：硬表面（如军帽帽檐、胸甲折角、步枪护木）如果直接按几何法线外扩会在棱角处断裂。VS 先用顶点法线 `v1` 与切线 `v2` 构建正交 TBN，再将 `saturate(v3.rgb) * 2 - 1` 从切线空间还原为连续平滑法线，**顶点色 `A`（`v3.w`）** 则作为逐顶点线宽权重（在鼻梁、手指尖、发梢处收细至 0）。
+2. **基于 `1920×1080` 基准的屏幕像素宽度双端钳位**：VS 将平滑法线变换到视角空间微移 `0.000521` 后投影到裁剪空间，同时利用常数 `0.000521 (= 1/1920)` 与 `0.000926 (= 1/1080)` 计算当前分辨率缩放系数，把外扩偏移严格钳位在 **`[1.2 px, 2.5 × resScale]`** 区间内——贴脸特写不傻粗，拉远全身像也不会断线闪烁。
+3. **裁剪空间 Z-Bias 防内折穿模**：`o.posCS.z -= (_GlobalOutlineZOffset + _MatOutlineZOffset) * 0.001`，压制衣服内褶描边穿透到正面。
+4. **顺逆光冷暖描边色 × Albedo 混色**：VS 根据模型局部空间水平坐标 `normalize(posOS.xz)` 与主光方向 `lightDirOS.xz` 的点积在亮部/暗部描边色间平滑插值，PS 再乘上当前材质自身的 `BaseMap.rgb * _MainLightColor`，让浅色白袖用暖灰棕线、深色披风用近黑冷线。
+
+## 八、双 Pass 半透明毛绒与蕾丝 + 蒙皮速度膨胀 TAA
+
+### 1. `Colour Pass #5`：Back-then-Front 双 Pass 半透明部件（`EID 4008..4245`）
+
+在 XeGTAO 与高度雾合成完毕后，角色身上的 4 组半透明服饰进入 `Colour Pass #5`。为了彻底解决斗篷环形毛绒下摆和多层褶边白纱的自遮挡排序错误，**每一组子网格都被拆成两个连续 Draw Call（先画背面 `PS 6813`，再画正面 `PS 6816 / 6820`）**，同时开启 `discard` 阈值裁剪与 Alpha Blend，且不写入 `RT2` 运动向量以免干扰背景/主体的 TAA 历史重投影：
+
+![Colour Pass #5 角色 4 组半透明网格（毛绒下摆、宝石罩、白丝蕾丝口、衬裙花边）双 Pass 差分图](/images/gf2-lisbeth/submesh_cp5_trans.jpg)
+
+特别值得注意的是第 3 组（`EID 4142 → 4178`，`idx=4284`，对应**大腿白色丝袜顶端蕾丝边与衬裙下摆透明花边**）：它的背面 Pass 使用常规透明 PBR-Ramp（`PS 6813`），而**正面 Pass（`EID 4178`）专门切换到了 544 条指令的 `PS 6820`（带各向异性 GGX + 丝袜菲涅耳色移 + 微闪的透明材质）**，配合粉白渐变 Ramp `6590`，把薄纱贴合在大腿皮肤上的通透过渡表现得极其细腻。
+
+### 2. `EID 4318`：叠加在 `4× MSAA` 之上的自定义 TAA 与帧间泛光稳定
+
+很多前向管线开了 `4× MSAA` 就不再做 TAA，但高金属度胸甲、枪管棱边与 `PS 6776` 微闪法线在视角转动时仍会产生亚像素高光闪烁（Specular Aliasing）。少前 2 在 `4× MSAA` Resolve 之后依然接了一道轻量级自定义 TAA（`PS 1811`，`0.154 ms`）：
+
+- **5-tap 最长蒙皮速度膨胀**：对 `RT2`（`4423`）做十字邻域 5 点采样，选取模长最大的速度向量用于历史帧（`4452`）重投影，保证角色轮廓边缘在动作播放时不拖影；
+- **Karis 亮度加权 `1.5σ` 方差裁剪 + 自适应锐化**：在 `color / (1 + luma)` 空间统计十字 5 点均值与标准差裁剪历史帧，融合后再以 `3.0 * _Sharpen * (center - neighborMean)` 补偿高频锐度，并结合新旧深度缓冲（`4446` vs `6405`）5 点极值差做反遮挡快速重置；
+- **时域稳定的逐材质 Bloom Mask（`o1.x → 6378`）**：同步将 `RT1.w` 解码出的逐材质泛光倍率（`1.0x ~ 6.0x`）与上一帧历史权重 `4543` 按同一 TAA 混合权重做时域平滑，再送入 `EID 4381` 驱动 5 级 `R11G11B10_FLOAT` 金字塔泛光，最后在 `EID 4519` 完成双层 Bloom 合成、ACEScct `1024×32` 3D LUT 色调映射与 `2337×1248 → 3832×2046` 上采样。
+
+## 小结：可复用的工程设计启示
+
+回看莉丝贝特这一帧 `7.212 ms` 的完整渲染链路，少前 2 的角色管线之所以能在克制的 GPU 预算（主相机角色全套仅 `1.13 ms`）内做出越级的材质质感，关键不在于堆砌昂贵的全局 pass，而在于**把物理 PBR 与美术手绘控制精确正交化**：
+
+1. **物理管形状、Ramp 管审美**：用 `u_spec = saturate((D * V) / (D_peak * V_peak))` 把物理粗糙度与艺术化高光色带解耦，既拿到了真实皮革/金属/织物的微表面高光动态，又保留了 4 行 `256×16` Ramp LUT 的直观调色能力；
+2. **信号通道高度复用**：仅靠一张 `RGBA8` 的 `RT1` 就同时承载了 XeGTAO 的八面体法线、角色单向豁免 SSAO 的标记位（`RT1.z >= 0.495`），以及防闪烁的帧间逐材质 Bloom 倍率（`RT1.w`）；
+3. **局部几何问题用局部极简状态机解决**：像等亮度归一化 SH、4 通道对称面光+高光复合 SDF，以及仅需 11 条 VS 指令的世界空间位移刘海 Stencil 投影 + 三段式眉眼穿透，都是零噪点、零分辨率依赖且极易在自定义 SRP / RenderGraph 中借鉴落地的方案。

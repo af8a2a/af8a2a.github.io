@@ -22,5 +22,6 @@ export function listCaptures(): CaptureEntry[] {
       src: `/captures/${d.name}/capture.json`,
       capture: JSON.parse(fs.readFileSync(path.join(ROOT, d.name, 'capture.json'), 'utf8')) as FrameCapture,
     }))
+    .filter((e) => import.meta.env.DEV || !e.capture.draft)
     .sort((a, b) => Number(!!a.capture.synthetic) - Number(!!b.capture.synthetic) || b.capture.capturedAt.localeCompare(a.capture.capturedAt));
 }

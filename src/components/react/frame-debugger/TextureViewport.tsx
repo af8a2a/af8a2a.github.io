@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type WheelEvent } from 'react';
 import type { DecodedTexture } from '../../../lib/frame-capture/decode';
 import { formatValue } from '../../../lib/frame-capture/model';
-import { TextureView, type ViewParams } from '../../../lib/frame-capture/texture-view';
+import { TextureView, type DiffMode, type ViewParams } from '../../../lib/frame-capture/texture-view';
 
 export interface DisplaySettings {
   mask: [boolean, boolean, boolean, boolean];
   mode: 'color' | 'range';
+  diffMode: DiffMode;
   exposureEV: number;
   rangeMin: number;
   rangeMax: number;
@@ -20,6 +21,7 @@ interface View {
 
 interface Props {
   texture: DecodedTexture | null;
+  prevTexture?: DecodedTexture | null;
   display: DisplaySettings;
   loading: boolean;
   message?: string;
@@ -29,13 +31,13 @@ const MIN_SCALE = 0.05;
 const MAX_SCALE = 64;
 
 /** Canvas with zoom (wheel), pan (drag), fit (double-click) and a texel readout under the cursor. */
-export default function TextureViewport({ texture, display, loading, message }: Props) {
+export default function TextureViewport({ texture, prevTexture = null, display, loading, message }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewerRef = useRef<TextureView | null>(null);
   const [glError, setGlError] = useState<string | null>(null);
   const [view, setView] = useState<View>({ scale: 1, offsetX: 0, offsetY: 0, fit: true });
-  const [hover, setHover] = useState<{ x: number; y: number; v: number[] } | null>(null);
+  const [hover, setHover] = useState<{ x: number; y: number; v: number[]; dv?: number[] } | null>(null);
   const viewRef = useRef(view);
   viewRef.current = view;
 
@@ -79,6 +81,7 @@ export default function TextureViewport({ texture, display, loading, message }: 
   }, [fitView]);
 
   const textureRef = useRef(texture);
+  const prevTextureRef = useRef(prevTexture);
   const lastSize = useRef<string>('');
   useEffect(() => {
     textureRef.current = texture;
@@ -93,6 +96,11 @@ export default function TextureViewport({ texture, display, loading, message }: 
     }
   }, [texture, fitView]);
 
+  useEffect(() => {
+    prevTextureRef.current = prevTexture;
+    viewerRef.current?.setPrevTexture(prevTexture);
+  }, [prevTexture]);
+
   // Draw whenever anything visual changes.
   useEffect(() => {
     const viewer = viewerRef.current;
@@ -102,7 +110,7 @@ export default function TextureViewport({ texture, display, loading, message }: 
       viewer.render(params);
     });
     return () => cancelAnimationFrame(id);
-  }, [display, view, texture]);
+  }, [display, view, texture, prevTexture]);
 
   const onWheel = (e: WheelEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current!;
@@ -145,7 +153,13 @@ export default function TextureViewport({ texture, display, loading, message }: 
     const y = Math.floor(((e.clientY - r.top) * dpr() - v.offsetY) / v.scale);
     if (x < 0 || y < 0 || x >= tex.width || y >= tex.height) return setHover(null);
     const i = (y * tex.width + x) * 4;
-    setHover({ x, y, v: Array.from(tex.data.subarray(i, i + 4)) });
+    const cur = Array.from(tex.data.subarray(i, i + 4));
+    const prev = prevTextureRef.current;
+    const dv =
+      prev && prev.width === tex.width && prev.height === tex.height
+        ? cur.map((val, c) => val - prev.data[i + c])
+        : undefined;
+    setHover({ x, y, v: cur, dv });
   };
   const onUp = () => (drag.current = null);
 
@@ -201,6 +215,9 @@ export default function TextureViewport({ texture, display, loading, message }: 
             {['R', 'G', 'B', 'A'].map((c, i) => (
               <span key={c} className={display.mask[i] ? 'text-ink' : ''}>
                 {c} {formatValue(hover.v[i])}
+                {display.diffMode !== 'off' && hover.dv && display.mask[i] && (
+                  <span className="text-accent"> ({hover.dv[i] >= 0 ? '+' : ''}{formatValue(hover.dv[i])})</span>
+                )}
               </span>
             ))}
           </>

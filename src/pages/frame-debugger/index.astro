@@ -11,8 +11,7 @@ const captures = listCaptures();
   <main class="mx-auto max-w-6xl px-5 pt-10 md:px-8">
     <h1 class="text-3xl font-bold">Frame Debugger</h1>
     <p class="mt-2 max-w-3xl text-muted">
-      类似 Unity Frame Debugger 的网页版查看器：按执行顺序逐个查看 RenderGraph 中每个 Pass 写出的纹理、读写的资源和 GPU 耗时。
-      抓帧数据由 VividRP 的 Frame Capture 工具导出。
+      类似 Unity Frame Debugger 的网页版单步截帧查看器：按执行顺序逐步查看一帧中每个 Pass 或 Draw Call 写出的纹理、Δ 像素差分、管线状态与 GPU 耗时。
     </p>
 
     <ul class="mt-8 grid gap-3 md:grid-cols-2">
@@ -22,8 +21,9 @@ const captures = listCaptures();
           return (
             <li>
               <a href={url(`/frame-debugger/${id}/`)} class="block rounded-[10px] bg-card p-4 transition hover:ring-1 hover:ring-accent">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <span class="font-medium text-ink">{c.title ?? id}</span>
+                  {c.draft && <span class="rounded bg-accent/15 px-1.5 py-0.5 font-mono text-[11px] text-accent">DRAFT</span>}
                   {c.synthetic && <span class="rounded bg-warm/15 px-1.5 py-0.5 text-[11px] text-warm">合成示例数据</span>}
                 </div>
                 <p class="mt-1 text-sm text-muted">

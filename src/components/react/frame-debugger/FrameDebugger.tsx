@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction } from 'react';
 import { TextureCache, type DecodedTexture } from '../../../lib/frame-capture/decode';
-import { buildTree, textureChoices, validateCapture, type TextureChoice } from '../../../lib/frame-capture/model';
+import { buildTree, findPreviousSnapshot, textureChoices, validateCapture, type TextureChoice } from '../../../lib/frame-capture/model';
+import type { DiffMode } from '../../../lib/frame-capture/texture-view';
 import type { CaptureResource, FrameCapture, Snapshot } from '../../../lib/frame-capture/types';
 import PassDetails from './PassDetails';
 import PassTree from './PassTree';
@@ -15,15 +16,22 @@ interface Props {
   initialPass?: number;
   /** Resource name or id to show first on `initialPass`, e.g. "Color" or "GBuffer1". */
   initialResource?: string;
+  /** Initial Δ comparison mode ('off' | 'highlight' | 'abs'). */
+  initialDiffMode?: DiffMode;
   /** Link to the full-page viewer, shown in the header when embedded. */
   fullPageHref?: string;
 }
 
 const CHANNELS = ['R', 'G', 'B', 'A'] as const;
+const DIFF_MODES: { id: DiffMode; label: string; title: string }[] = [
+  { id: 'off', label: '原图', title: '显示当前步纹理 (快捷键 D 切换)' },
+  { id: 'highlight', label: 'Δ 高亮', title: '压暗未变化背景，高亮本步新增/修改像素并勾勒轮廓 (D)' },
+  { id: 'abs', label: '|Δ|', title: '仅显示与上一次写入该缓冲之间的绝对差值 |Current - Prev| (D)' },
+];
 
 // Share fetched capture documents and decoded textures across embedded widgets on the same page.
 const capturePromises = new Map<string, Promise<FrameCapture>>();
-const sharedTextureCache = new TextureCache(32);
+const sharedTextureCache = new TextureCache(48);
 
 function loadCapture(url: string): Promise<FrameCapture> {
   const hit = capturePromises.get(url);
@@ -39,18 +47,28 @@ function loadCapture(url: string): Promise<FrameCapture> {
   return p;
 }
 
-export default function FrameDebugger({ src, height = 640, initialPass, initialResource, fullPageHref }: Props) {
+export default function FrameDebugger({
+  src,
+  height = 640,
+  initialPass,
+  initialResource,
+  initialDiffMode = 'off',
+  fullPageHref,
+}: Props) {
   const [capture, setCapture] = useState<FrameCapture | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pos, setPos] = useState(0);
+  const [playing, setPlaying] = useState(false);
   const [texKey, setTexKey] = useState<string | null>(null);
   const [texture, setTexture] = useState<DecodedTexture | null>(null);
+  const [prevTexture, setPrevTexture] = useState<DecodedTexture | null>(null);
   const [loading, setLoading] = useState(false);
   const [texError, setTexError] = useState<string | null>(null);
   const [autoRange, setAutoRange] = useState(true);
   const [display, setDisplay] = useState<DisplaySettings>({
     mask: [true, true, true, false],
     mode: 'color',
+    diffMode: initialDiffMode,
     exposureEV: 0,
     rangeMin: 0,
     rangeMax: 1,
@@ -95,6 +113,14 @@ export default function FrameDebugger({ src, height = 640, initialPass, initialR
     choices.find((c) => c.role === 'output') ??
     choices[0];
 
+  const prevSnap = useMemo(() => {
+    if (!capture || !choice || choice.role !== 'output') return undefined;
+    const found = findPreviousSnapshot(capture, pos, choice.snapshot.resource);
+    if (!found) return undefined;
+    if (found.snapshot.width !== choice.snapshot.width || found.snapshot.height !== choice.snapshot.height) return undefined;
+    return found;
+  }, [capture, pos, choice]);
+
   const imageUrl = (snap: Snapshot) => new URL(snap.image, baseUrl).href;
 
   // Reset display defaults when switching to a different kind of texture.
@@ -115,7 +141,7 @@ export default function FrameDebugger({ src, height = 640, initialPass, initialR
     setAutoRange(true);
   }, [choice]);
 
-  // Load / decode the shown texture; prefetch the next pass's first output.
+  // Load / decode the shown texture; prefetch the next pass's matching output.
   const choiceKey = choice
     ? `${choice.snapshot.image}|${choice.snapshot.encoding}|${choice.snapshot.channels ?? 4}|${choice.snapshot.scale?.join(',') ?? ''}|${choice.snapshot.bias?.join(',') ?? ''}`
     : '';
@@ -132,13 +158,50 @@ export default function FrameDebugger({ src, height = 640, initialPass, initialR
       .then((t) => !cancelled && setTexture(t))
       .catch((e: unknown) => !cancelled && setTexError(e instanceof Error ? e.message : String(e)))
       .finally(() => !cancelled && setLoading(false));
-    const next = capture.passes[pos + 1]?.snapshots[0];
-    if (next) cache.get(imageUrl(next), next).catch(() => {});
+    const nextPass = capture.passes[pos + 1];
+    const nextSnap = nextPass?.snapshots.find((s) => s.resource === choice.snapshot.resource) ?? nextPass?.snapshots[0];
+    if (nextSnap) cache.get(imageUrl(nextSnap), nextSnap).catch(() => {});
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [choiceKey, capture]);
+
+  // Load previous snapshot for Δ Prev comparison when available.
+  const prevKey = prevSnap
+    ? `${prevSnap.snapshot.image}|${prevSnap.snapshot.encoding}|${prevSnap.snapshot.channels ?? 4}|${prevSnap.snapshot.scale?.join(',') ?? ''}|${prevSnap.snapshot.bias?.join(',') ?? ''}`
+    : '';
+  useEffect(() => {
+    if (!prevSnap) {
+      setPrevTexture(null);
+      return;
+    }
+    let cancelled = false;
+    cache
+      .get(imageUrl(prevSnap.snapshot), prevSnap.snapshot)
+      .then((t) => !cancelled && setPrevTexture(t))
+      .catch(() => !cancelled && setPrevTexture(null));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prevKey]);
+
+  // Auto-step playback timer (Unity Frame Debugger style single-step replay).
+  useEffect(() => {
+    if (!playing || !capture) return;
+    const timer = window.setInterval(() => {
+      setPos((cur) => {
+        if (cur >= capture.passes.length - 1) {
+          setPlaying(false);
+          return cur;
+        }
+        return cur + 1;
+      });
+      setTexKey(null);
+    }, 650);
+    return () => window.clearInterval(timer);
+  }, [playing, capture]);
 
   // Auto range from the decoded data and active channels.
   useEffect(() => {
@@ -151,17 +214,47 @@ export default function FrameDebugger({ src, height = 640, initialPass, initialR
   }, [texture, autoRange, display.mask]);
 
   const select = useCallback(
-    (p: number) => {
+    (p: number, stopPlayback = true) => {
       if (!capture) return;
+      if (stopPlayback) setPlaying(false);
       setPos(Math.max(0, Math.min(capture.passes.length - 1, p)));
       setTexKey(null);
     },
     [capture],
   );
 
+  const togglePlay = useCallback(() => {
+    if (!capture) return;
+    setPlaying((p) => {
+      if (!p && pos >= capture.passes.length - 1) {
+        setPos(0);
+        setTexKey(null);
+      }
+      return !p;
+    });
+  }, [capture, pos]);
+
+  const cycleDiff = useCallback(() => {
+    setDisplay((d) => {
+      const order: DiffMode[] = ['off', 'highlight', 'abs'];
+      const next = order[(order.indexOf(d.diffMode) + 1) % order.length];
+      return { ...d, diffMode: next };
+    });
+  }, []);
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('input, select, textarea')) return;
-    const map: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, j: 1, k: -1, PageDown: 10, PageUp: -10 };
+    const target = e.target as HTMLElement;
+    if (target.closest('input, select, textarea')) return;
+    const map: Record<string, number> = {
+      ArrowDown: 1,
+      ArrowRight: 1,
+      ArrowUp: -1,
+      ArrowLeft: -1,
+      j: 1,
+      k: -1,
+      PageDown: 10,
+      PageUp: -10,
+    };
     if (e.key in map) {
       e.preventDefault();
       select(pos + map[e.key]);
@@ -171,6 +264,12 @@ export default function FrameDebugger({ src, height = 640, initialPass, initialR
     } else if (e.key === 'End' && capture) {
       e.preventDefault();
       select(capture.passes.length - 1);
+    } else if (e.key === ' ' && !target.closest('button')) {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === 'd' || e.key === 'D') {
+      e.preventDefault();
+      cycleDiff();
     } else if (/^[1-4]$/.test(e.key)) {
       const i = Number(e.key) - 1;
       setDisplay((d) => {
@@ -186,6 +285,7 @@ export default function FrameDebugger({ src, height = 640, initialPass, initialR
 
   const pass = capture.passes[pos];
   const viewable = new Set(choices.map((c) => c.snapshot.resource));
+  const effectiveDisplay: DisplaySettings = prevSnap ? display : { ...display, diffMode: 'off' };
   const message = !choice
     ? pass.active
       ? '这个 Pass 没有可显示的纹理（只写 Buffer，或纹理不是 2D）'
@@ -197,7 +297,7 @@ export default function FrameDebugger({ src, height = 640, initialPass, initialR
     <Frame height={height}>
       <div className="flex h-full flex-col outline-none" tabIndex={0} onKeyDown={onKeyDown} aria-label="Frame debugger">
         {/* Header */}
-        <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-4 py-2.5 text-[12px]">
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-4 py-2 text-[12px]">
           <span className="font-medium text-ink">{capture.title ?? 'Frame Capture'}</span>
           {capture.synthetic && (
             <span className="rounded bg-warm/15 px-1.5 py-0.5 text-[11px] text-warm" title="Images and numbers in this capture are generated, not measured.">
@@ -210,7 +310,7 @@ export default function FrameDebugger({ src, height = 640, initialPass, initialR
             {src2.unityVersion ? ` · Unity ${src2.unityVersion}` : ''}
           </span>
           <span className="ml-auto text-faint">
-            {capture.passes.length} passes{capture.frameGpuMs !== undefined ? ` · ${capture.frameGpuMs.toFixed(2)} ms GPU` : ''}
+            {capture.passes.length} steps{capture.frameGpuMs !== undefined ? ` · ${capture.frameGpuMs.toFixed(2)} ms GPU` : ''}
           </span>
           {fullPageHref && (
             <a href={fullPageHref} className="text-accent hover:underline">
@@ -218,6 +318,85 @@ export default function FrameDebugger({ src, height = 640, initialPass, initialR
             </a>
           )}
         </header>
+
+        {/* Unity Frame Debugger Single-Step Transport Bar */}
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-line bg-bg/45 px-3 py-1.5 text-[12px]">
+          <div className="flex items-center overflow-hidden rounded-md border border-line bg-bg" role="group" aria-label="Single-step transport">
+            <button
+              type="button"
+              onClick={() => select(0)}
+              disabled={pos === 0}
+              title="跳到第一步 (Home)"
+              aria-label="First step"
+              className="px-2 py-1 font-mono text-[11px] text-muted transition-colors hover:bg-white/5 hover:text-ink disabled:opacity-35"
+            >
+              |◀
+            </button>
+            <button
+              type="button"
+              onClick={() => select(pos - 1)}
+              disabled={pos === 0}
+              title="单步后退 (← / ↑ / K)"
+              aria-label="Previous step"
+              className="border-l border-line px-2.5 py-1 font-mono text-[11px] text-ink transition-colors hover:bg-white/5 disabled:opacity-35"
+            >
+              ◀
+            </button>
+            <button
+              type="button"
+              onClick={togglePlay}
+              aria-pressed={playing}
+              title={playing ? '暂停单步回放 (Space)' : '自动单步回放整帧 (Space)'}
+              aria-label={playing ? 'Pause auto-step' : 'Play auto-step'}
+              className={`border-l border-line px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                playing ? 'bg-accent/20 text-accent' : 'text-muted hover:bg-white/5 hover:text-ink'
+              }`}
+            >
+              {playing ? '⏸' : '⏵'}
+            </button>
+            <button
+              type="button"
+              onClick={() => select(pos + 1)}
+              disabled={pos >= capture.passes.length - 1}
+              title="单步前进 (→ / ↓ / J)"
+              aria-label="Next step"
+              className="border-l border-line px-2.5 py-1 font-mono text-[11px] text-ink transition-colors hover:bg-white/5 disabled:opacity-35"
+            >
+              ▶
+            </button>
+            <button
+              type="button"
+              onClick={() => select(capture.passes.length - 1)}
+              disabled={pos >= capture.passes.length - 1}
+              title="跳到最后一步 (End)"
+              aria-label="Last step"
+              className="border-l border-line px-2 py-1 font-mono text-[11px] text-muted transition-colors hover:bg-white/5 hover:text-ink disabled:opacity-35"
+            >
+              ▶|
+            </button>
+          </div>
+
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0, capture.passes.length - 1)}
+            step={1}
+            value={pos}
+            onChange={(e) => select(Number(e.target.value))}
+            aria-label="Frame event timeline scrubber"
+            className="min-w-[120px] flex-1 accent-[#8fb4e6]"
+          />
+
+          <div className="flex min-w-0 items-center gap-2 font-mono text-[11px]">
+            <span className="rounded bg-accent/15 px-1.5 py-0.5 text-accent">
+              Step {pos + 1}/{capture.passes.length}
+            </span>
+            {pass.eventId && <span className="rounded bg-white/5 px-1.5 py-0.5 text-muted">{pass.eventId}</span>}
+            <span className="hidden max-w-[18rem] truncate font-sans text-muted @3xl:inline" title={pass.name}>
+              {pass.name}
+            </span>
+          </div>
+        </div>
 
         <div className="@container min-h-0 flex-1">
           <div className="grid h-full grid-rows-[200px_minmax(320px,1fr)_auto] @2xl:grid-cols-[250px_minmax(0,1fr)] @2xl:grid-rows-[minmax(0,1fr)_minmax(0,34%)] @6xl:grid-cols-[260px_minmax(0,1fr)_300px] @6xl:grid-rows-1">
@@ -236,6 +415,7 @@ export default function FrameDebugger({ src, height = 640, initialPass, initialR
                 setDisplay={setDisplay}
                 autoRange={autoRange}
                 setAutoRange={setAutoRange}
+                prevPos={prevSnap?.producerPos}
               />
               {!pass.active && (
                 <div className="border-b border-warm/30 bg-warm/10 px-3 py-1.5 text-[12px] text-warm">
@@ -243,7 +423,13 @@ export default function FrameDebugger({ src, height = 640, initialPass, initialR
                 </div>
               )}
               <div className="min-h-0 flex-1">
-                <TextureViewport texture={choice ? texture : null} display={display} loading={loading && !!choice} message={message} />
+                <TextureViewport
+                  texture={choice ? texture : null}
+                  prevTexture={choice && prevSnap ? prevTexture : null}
+                  display={effectiveDisplay}
+                  loading={loading && !!choice}
+                  message={message}
+                />
               </div>
             </section>
 
@@ -286,6 +472,7 @@ function Toolbar({
   setDisplay,
   autoRange,
   setAutoRange,
+  prevPos,
 }: {
   choices: TextureChoice[];
   choice?: TextureChoice;
@@ -294,10 +481,12 @@ function Toolbar({
   setDisplay: Dispatch<SetStateAction<DisplaySettings>>;
   autoRange: boolean;
   setAutoRange: (v: boolean) => void;
+  prevPos?: number;
 }) {
   const outputs = choices.filter((c) => c.role === 'output');
   const inputs = choices.filter((c) => c.role === 'input');
   const label = (c: TextureChoice) => c.resource?.name ?? c.snapshot.resource;
+  const hasPrev = prevPos !== undefined;
 
   const toggleChannel = (i: number, solo: boolean) =>
     setDisplay((d) => {
@@ -313,12 +502,12 @@ function Toolbar({
   const num = (v: number) => (Number.isFinite(v) ? Number(v.toPrecision(5)) : 0);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-2 text-[12px]">
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-line px-3 py-2 text-[12px]">
       <select
         value={choice?.key ?? ''}
         onChange={(e) => onChoice(e.target.value)}
         disabled={choices.length === 0}
-        className="max-w-[16rem] min-w-0 rounded-md border border-line bg-bg px-2 py-1 text-ink"
+        className="max-w-[14rem] min-w-0 rounded-md border border-line bg-bg px-2 py-1 text-ink"
         aria-label="Texture"
       >
         {choices.length === 0 && <option value="">No texture</option>}
@@ -359,6 +548,32 @@ function Toolbar({
         ))}
       </div>
 
+      <div
+        className={`flex overflow-hidden rounded-md border border-line ${hasPrev ? '' : 'opacity-45'}`}
+        role="group"
+        aria-label="Single-step delta comparison"
+        title={hasPrev ? `对比该缓冲在 Step #${prevPos + 1} 时的快照 (快捷键 D)` : '该缓冲在此步之前尚无历史快照可做差分'}
+      >
+        {DIFF_MODES.map((m) => {
+          const active = (hasPrev ? display.diffMode : 'off') === m.id;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              disabled={!hasPrev && m.id !== 'off'}
+              onClick={() => setDisplay((d) => ({ ...d, diffMode: m.id }))}
+              aria-pressed={active}
+              title={hasPrev ? `${m.title}（对比 Step #${prevPos + 1}）` : '该缓冲在此步为首次写入'}
+              className={`px-2 py-1 text-[11px] transition-colors ${
+                active ? 'bg-accent/20 font-medium text-accent' : 'text-muted hover:text-ink disabled:hover:text-muted'
+              }`}
+            >
+              {m.label}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="flex overflow-hidden rounded-md border border-line" role="group" aria-label="Display mode">
         {(['color', 'range'] as const).map((m) => (
           <button
@@ -366,7 +581,7 @@ function Toolbar({
             type="button"
             onClick={() => setDisplay((d) => ({ ...d, mode: m }))}
             aria-pressed={display.mode === m}
-            className={`px-2.5 py-1 ${display.mode === m ? 'bg-accent/20 text-accent' : 'text-muted hover:text-ink'}`}
+            className={`px-2 py-1 ${display.mode === m ? 'bg-accent/20 text-accent' : 'text-muted hover:text-ink'}`}
             title={m === 'color' ? 'Linear color × exposure, sRGB display' : 'Remap [min, max] to black…white'}
           >
             {m === 'color' ? 'Color' : 'Range'}
@@ -385,7 +600,7 @@ function Toolbar({
             value={display.exposureEV}
             onChange={(e) => setDisplay((d) => ({ ...d, exposureEV: Number(e.target.value) }))}
             onDoubleClick={() => setDisplay((d) => ({ ...d, exposureEV: 0 }))}
-            className="w-28 accent-[#8fb4e6]"
+            className="w-24 accent-[#8fb4e6]"
           />
           <span className="w-10 font-mono text-[11px] text-ink">{display.exposureEV > 0 ? '+' : ''}{display.exposureEV.toFixed(1)}</span>
         </label>
