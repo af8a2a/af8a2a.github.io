@@ -11,6 +11,7 @@ import Gallery from '../../../components/Gallery.astro';
 import FrameTimeChart from '../../../components/react/FrameTimeChart.tsx';
 import ImageCompare from '../../../components/react/ImageCompare.tsx';
 import FrameDebugger from '../../../components/react/frame-debugger/FrameDebugger.tsx';
+import Gf2StylizedPbrDemo from '../../../components/react/Gf2StylizedPbrDemo.tsx';
 
 export const frameTimings = [
   { name: 'Main Scene Opaque Env (CP3)', ms: 2.367, detail: 'EID 1665..2584 · 187 Draws · 机库不透明环境前向 3-MRT' },
@@ -225,6 +226,17 @@ float3 specBRDF = clamp(D_peak * V_peak * F * specRamp, 0.0, 10.0);
    先执行标准的 UE4 `EnvBRDFApprox`（DXBC 出现标志性的 `-9.28 * NdotV` 拟合常数）得到 `(AB.x, AB.y)`；随后根据主光在相机右轴上的投影符号构造顺光侧方向 `sideDir = sign(dot(L, viewRight)) * cameraRight`，用 `Ramp(AB.x * saturate(dot(N, sideDir)), 0.625).r` 替换菲涅耳增益项去调制 `Cubemap`（`mip = roughness * 6.0`），让环境反射自动聚拢成顺光侧的精致边缘光。
 4. **Row 3（`v = 0.875`）—— 附加光漫反射色阶**：
    在 URP Additional Lights 循环内，所有点光/聚光的 `NdotL * addShadow` 统一查第 4 行 `v = 0.875`，高光则继续复用第 2 行 `v = 0.375`。
+
+### 3. 实时材质球对比：标准场景 PBR vs 少前 2 角色定制 PBR
+
+为了把上述公式与常规写实 PBR 的视觉差异直接摊开对比，下方用 WebGPU（不支持时自动回退至 WebGL2）在同一套机库高反差球谐探针、方向光与地面接触阴影环境中并排渲染了两颗实时材质球——**左侧为标准场景 Cook-Torrance GGX PBR，右侧为按 `PS 6774 / PS 6776` 完整复刻并载入 `gf2_Lisbeth.rdc` 实测 Ramp 曲线的角色定制 PBR**（右下角实时显示当前激活的三行 Ramp 色带）：
+
+- **验证峰值归一化 GGX 与薄膜虹彩（切到 `步枪烤蓝金属` 预设，顶部点选 `镜面高光 (Row 1)`）**：来回拖动 `Roughness` 滑块，观察右侧高光光斑如何像物理微表面一样随粗糙度自然收窄或铺开，同时又依靠 `u_spec = (D * V) / (D_peak * V_peak)` 在高光衰减裙边稳定映射出 `Ramp 3778` 的蓝 → 青 → 金 → 紫红烤蓝干涉环。
+- **验证大逆光“阴阳脸”防护与顺光单侧边缘光（切到 `肌肤 SSS` 预设，点击 `一键测试大逆光角度`）**：左侧标准 PBR 在大背光下迅速掉入死黑，且暗部边缘浮着一圈显脏的 360° 泛白菲涅耳；右侧则通过**等亮度球谐归一化**保住了通透肤色与机库冷暖色偏，并由 **Row 2** 将环境边缘光干净地裁切在顺光一侧。
+- **验证衣褶凹腔的 SSAO 单向豁免（切到 `白灯笼袖布料` 预设，保持 `褶皱服饰球`）**：两颗材质球都向机库地板投出了接触暗影，但左侧标准 PBR 的褶皱凹槽被屏幕空间 AO 染成了灰黑条纹，右侧开启 `RT1.z 豁免 SSAO + 自适应描边` 后衣褶内部仅保留干净的冷灰紫布料暗部色阶。
+- **逐项消融实验（点击 `全部关闭`）**：关掉全部 6 个定制开关后，左右两颗材质球严格退化为 `1:1` 完全一致的标准微表面 PBR；再逐个勾选开关或切换到 `同球分割` 模式拖动分割线，即可看清每一项工程改造单独贡献的视觉增量。
+
+<Gf2StylizedPbrDemo client:visible />
 
 ## 五、全身子网格拆解与特化材质（皮靴各向异性、丝袜菲涅耳与 96 面视差宝石）
 
