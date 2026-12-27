@@ -1,0 +1,262 @@
+---
+title: VividRP 开发日志：在 TSR 超分管线里构建“不断触、不闪烁”的三轨手绘墨线系统
+description: 跳出单一背面法线外扩的局限，在 VividRP 角色管线中并行耦合增强型外扩、UV5/UV6 代数消弦误差表面矢量墨线与 7 微秒单线程组 GPU 极坐标下颌丝带，并解决 TSR 24 相位抖动下的细线断行与跟拍闪烁。
+date: 2026-12-27
+project: vividrp
+tags: [Toon Rendering, Stylized Linework, TSR, Compute Shader, VividRP, DX12]
+cover: /images/vividrp/toon-ink/cover.jpg
+draft: true
+---
+
+import ImageCompare from '../../../components/react/ImageCompare.tsx';
+import VividToonInkArchitecture from '../../../components/VividToonInkArchitecture.astro';
+
+在传统 3D 二次元渲染管线里，背面法线外扩（Inverted Hull，`Cull Front`）几乎是角色描边的默认标配：把切线空间平滑法线烘进顶点属性，再在顶点着色器里沿裁剪空间法线推出去一两个像素，成本极低且能稳定包住全身外大轮廓。
+
+但在 VividRP 的风格化角色管线（默认运行在 **TSR Balanced 时域超分**：内部 `753×848` 经 24 相位亚像素抖动重建至 `1280×1440`）中，当我试图做出接近手绘插画笔意的线稿时，纯背面外扩很快撞上了三堵硬墙：
+
+1. **几何表面内部是“哑”的**：外扩只能勾出法线背离视线的几何折边，画不出刘海发束分界、立领滚边、斜襟缝线这类具有独立**起收笔锋、毛笔压感起伏与干笔飞白**（Dry Brush）的表面内线。如果直接把线条画死在 `BaseMap` 贴图里，特写镜头下会糊成色带，拉远后又会被 Mipmap 融成灰斑，无法跟随屏幕像素维持笔触锐度。
+2. **人脸下颌线的“多边形换边”与“正面死黑”**：转头过程中，支撑下巴剪影的底层三角边会频繁交替（仅 `±30°` 环绕就会发生 `756` 次换边），外扩线在换边帧会出现高达 `1.67 px`（P95）的粗细跳变；正脸近景时下巴外扩又容易压得死板厚重，且一旦前刘海垂落挡住半截脸颊，也无法维持一笔贯通的压感节奏。
+3. **TSR 亚像素抖动对细描边的“三重打击”**：
+   - 美术用顶点色 `COLOR.r` 压细后的侧发与肩线（`R ≈ 0.22 ~ 0.30`，在内部渲染分辨率下仅覆盖 `0.25 ~ 0.4 px`）在抖动采样下大面积漏采，实测**白底断行率高达 `54.25%`**（脸侧细发达 `70.24%`），在成片里变成闪烁的“虚线串珠”；
+   - `0.5 ~ 3 px` 极慢速微移运镜时，干笔飞白缺口在时域累积中出现相位滞后与呼吸闪动；
+   - 相机与角色同步平移（纯跟拍）时，屏幕上的角色原本静止不动，但未写独立运动矢量的外扩像素在 TSR 重投影中残留了 `1.146 px` 的伪速度，导致有效历史帧数从 `16` 暴跌至 `4.71`，细发外缘持续高频跳变。
+
+为此，我在 VividRP 中设计并迭代了一套与背面外扩**独立并行、零额外全屏几何 Pass、且原生适配 TSR** 的三轨手绘墨线体系（工程代号 `KuroInk`）。拖动下方滑块可以 `1:1` 对比 **TSR Balanced 时域收敛终态**下纯法线外扩与三轨手绘墨线的实机画面（注意刘海分束笔锋、右侧挑染旁细线、下颌轻重收尖与立领/斜襟内线）：
+
+<ImageCompare
+  client:visible
+  before="/images/vividrp/toon-ink/tsr_hull_full.jpg"
+  after="/images/vividrp/toon-ink/tsr_hand_full.jpg"
+  beforeLabel="Baseline · 纯背面法线外扩"
+  afterLabel="KuroInk · 三轨手绘墨线 (TSR 终态)"
+  caption="Unity 7000.0.0a22 · D3D12 · TSR Balanced (753×848 → 1280×1440) 双路独立时域历史同帧实机直出对比"
+  alt="Kuro 角色在 TSR Balanced 下纯背面外扩与三轨手绘墨线系统的 1:1 实机对比"
+/>
+
+![Kuro 线稿四阶段演进：A 原版法线外扩 → B 叠加 UV5 表面笔画 → C 叠加 GPU 下颌轮廓 → Kuro_Balanced 时域与笔重平衡](/images/vividrp/toon-ink/kuro_4stage_progression.webp)
+
+---
+
+## 一、三轨并行架构：把每一类线条交给最适合它的几何原语
+
+与其强迫单一算法包办所有线条，不如按线条的拓扑性质拆成三条正交轨道，直接挂载到现有的 `.vrdg` 数据驱动角色渲染图（`ToonBangDepthPass → ToonCharacterForwardPass → ToonOutlinePass → ToonEyeOverlayPass`）中：
+
+<VividToonInkArchitecture />
+
+三条轨道在渲染调试器中恰好对应 `R / G / B` 三个独立覆盖率通道：
+
+![左：在成片上定位新增笔画（青色 = 表面矢量墨线，橙色 = GPU 下颌丝带） · 右：宣纸三色分源图（石墨 = 背面外扩，群青 = 表面墨线，朱砂 = GPU 下颌丝带）](/images/vividrp/toon-ink/stroke_sources_plate.webp)
+
+- **轨道 R · 增强型外扩基底**（石墨色）：运行于 `ToonOutlinePass`（`LightMode = VividToonOutline`，`Cull Front`），负责全身外剪影包裹、单遍双目标 MRT 运动矢量同步以及近景细线防漏采保护。
+- **轨道 G · UV5/UV6 表面参数化矢量墨线**（群青色）：直接内联在 `ToonHair / ToonBang / ToonLit` 的前向着色末尾，于预曝光与环境雾之前完成混合，**不增加任何 Draw Call、深度 Pass 或 Stencil 位**，天然共享底面深度与蒙皮速度。
+- **轨道 B · GPU 极坐标追踪轮廓丝带**（朱砂色）：每台可见相机在 `beginCameraRendering` 仅发射 `1` 个 `128` 线程组解算下颌极坐标最外包络，输出的 `128` 段静态丝带网格直接挂入常规 `VividToonOutline` 队列一并绘制。
+
+三条轨道底层共用同一套几何标度与解析覆盖率函数库 `VividToonLine.hlsl`：
+
+- **FOV 归一化等效距离**：将透视相机深度统一折算到 `60°` 垂直视场角基准 `effDist = eyeDepth / (P11 * tan(30°))`（正交相机同步按视高折算），保证在 SceneView、GameView 或变焦特写下只要角色占屏高度一致，线宽三段对数幂律衰减响应完全恒定；
+- **双解析覆盖率积分核**：同时提供严格能量守恒的 1D Box 像素条带积分 `VividToonStripeCoverage`（`0.25 px` 细线最多贡献 `1/4` 像素覆盖率）与 `[-1, 1]` 单位面积三角帐篷核解析原函数 `VividToonInkTentCoverage`，供超分与微移阶段平滑切换滤波足迹：
+
+```hlsl
+// Integral of the unit-area triangular filter on [-1, 1] (VividToonLine.hlsl)
+float VividToonInkTentIntegral(float x)
+{
+    float t = saturate(1.0f - abs(x));
+    float tail = 0.5f * t * t;
+    return x < 0.0f ? tail : 1.0f - tail;
+}
+
+float VividToonInkTentCoverage(float d, float width, float invRadius)
+{
+    float halfWidth = max(width, 0.0f) * 0.5f;
+    return VividToonInkTentIntegral((d + halfWidth) * invRadius)
+         - VividToonInkTentIntegral((d - halfWidth) * invRadius);
+}
+```
+
+---
+
+## 二、轨道 G：非破坏性表面矢量墨线与“一行代码消去低模折角”
+
+要在角色网格表面画出任意放大都不糊、还能带干笔飞白的线条，核心思路是**在顶点属性里直接构建局部笔触坐标系 `(s, d)`**。
+
+### 1. 并查集连通岛烘焙（零拓扑破坏）
+
+离线烘焙器 `ToonSurfaceInkBaker` 对源网格跑一次并查集（Union-Find）提取索引连通岛——**绝不焊接 UV 接缝，也绝不拆分蒙皮顶点**，从而 100% 保留原网格的骨骼权重、BlendShape、`UV4` 运动槽位与 `UV7` 平滑法线。
+
+每条笔触通过一个 `seedVertex` 锚定唯一连通片，沿 `UV0` 上单调递增的折线路径投影，向 `UV5 (TEXCOORD5)` 写入 `float4(s, d, strokeWidth, strokeFlow)`：
+
+- **`s`（归一化静止弧长）**：沿笔触从根到尖单调递增。**关键细节**是在路径首尾之外**不截断 `s`**（允许外推到 `< 0` 或 `> 1`），这样即使笔尖停在某个大三角面内部，片元端依然能准确算出收笔尖端而不会平头截断；
+- **`d`（有符号横向 UV 偏差）**：穿过笔触中心线时由负变正；未标记岛屿的 `strokeWidth = 0`，自动静默；
+- **`256×1` 笔刷剖面图 `_InkProfile`**：将 `pressure`（笔压）、`flow`（墨流量）、`dryMask`（飞白断墨掩码）三条曲线烘焙为带 Mipmap 的 `Trilinear` 一维纹理。
+
+片元端（`VividToonSurfaceInk.hlsl`）在对 `ink.xy` 取绝对值或裁剪之前，先利用硬件偏导数求屏幕空间梯度模长 `dGrad = length(float2(dx.y, dy.y))`，将任意 UV 尺度下的横向偏差实时还原为**有符号屏幕像素距离** `d_px = d / dGrad`；同时当发片转到极度掠射角折叠导致 `sGrad = length(float2(dx.x, dy.x))` 过大（整笔缩成两三个像素）时，通过 `1 - smoothstep(0.125, 0.5, sGrad)` 自动隐去，彻底杜绝了 UV 拉伸导致的粗细不均与掠射黑团。
+
+### 2. V2 踩坑与突破：用代数协方差抵消低模线性插值的“弦误差”
+
+第一版 `UV5` 跑通后，在 `5.5°` 窄视场微距镜头下审视 Kuro 左侧长弧发束，立刻暴露了一个刺眼的几何缺陷：**原本圆润的长发弧线，在每个低模三角面边界处都折出了肉眼可见的硬拐角**（12 行割线转角 P95 达 `3.24°`，峰值 `4.88°`）。
+
+原因在于线性光栅插值的几何本质：假设光滑笔触中心线在局部拟合平面上满足二次曲线 `y = f(u) = a + b*u + c*u²`。硬件光栅器对三个顶点存储的 `d_i = y_i - f(u_i)` 做重心线性插值 `E[·]` 时，实际插值出的是**割线（Chord）** `E[f(u)]` 而非真实曲线 `f(E[u])`，两者之间存在二阶弦误差 `E[f(u)] - f(E[u]) = c * (E[u²] - E[u]²)`。
+
+如果在运行时去查样条控制点或静止顶点缓冲，不仅开销高，还会破坏骨骼蒙皮兼容性。但对任意二次多项式，一阶导数 `f'(u) = b + 2*c*u` 与自变量 `u` 的重心插值协方差恰好满足恒等式：
+
+```text
+E[u · f'(u)] − E[u] · E[f'(u)] = 2c · (E[u²] − E[u]²) = 2 · (E[f(u)] − f(E[u]))
+```
+
+于是我在 `ToonInkCurveFit` 中增加了静止姿态下的**弦长加权高斯局部二次回归**（拟合窗口半径取弦长的 `7%`，末端 `2.5%` 用 `t^8` 高次权重平滑收束，保证发束中段飞白纹理位置丝毫不动），把三个标量 `(u, f'(u), u · f'(u))` 预先存入 `UV6 (TEXCOORD6)`。到了头发片元着色器 `VividToonHairCore.hlsl` 中，在求 `ddx/ddy` 之前只需要**一行乘加**：
+
+```hlsl
+#if defined(_TOON_SURFACE_INK)
+    // 利用 u 与 f'(u) 的重心插值协方差精确抵消二次曲线的割线误差，无需访问静止坐标，天然跟随骨骼蒙皮
+    float3 curve = input.inkCurve.xyz; // UV6: (u, f'(u), u * f'(u))
+    float4 ink   = input.ink;
+    ink.y += 0.5f * (curve.z - curve.x * curve.y);
+    s.surfaceInk = VividToonEvaluateInk(ink, input.color.r, input.inkMotion, input.inkCurve.w);
+#endif
+```
+
+实测加上这一行补偿后，单个粗三角面内部的直线距离场直接弯曲成了光滑抛物线，侧发特写下的割线转角大幅收敛：
+
+| 侧发割线测量跨度 | 优化前（纯 `UV5` 线性插值）P95 | 优化后（`+ UV6` 协方差消弦误差）P95 | 降幅 |
+| :--- | :---: | :---: | :---: |
+| **12 行像素跨度** | `3.24°` | **`0.79°`** | `-75.6%` |
+| **24 行像素跨度** | `3.97°`（峰值 `4.88°`） | **`1.51°`**（峰值 `1.74°`） | `-62.0%` |
+| **36 行像素跨度** | `4.27°` | **`2.22°`** | `-48.0%` |
+
+---
+
+## 三、轨道 B：`7 微秒` 单线程组 GPU 极坐标追踪下颌丝带
+
+面部下颌线之所以难做，是因为它是**随视线实时滑移的自由曲面轮廓**（View-Dependent Silhouette）。为了彻底摆脱多边形换边跳变，`ToonJawContourProbe` 在离线阶段提取脸部下颌区跨对称中缝焊接后的 `643` 条流形共享边对（每条边打包相邻双三角面 `(ABC, BAD)` 的 4 个顶点，并把 `COLOR.r - 1` 编码进端点 `.w`），每帧在 `beginCameraRendering` 中仅调度 **`DispatchCompute(1, 1, 1)`**——单线程组 `128` 线程，全程驻留 `groupshared` 片上内存，**零历史帧依赖、零 CPU 托管内存分配**。
+
+`ToonJawContour.compute` 在单个 `TraceJaw` Kernel 内串联了四步几何解算：
+
+1. **观察空间真轮廓边筛选**：`128` 线程并行遍历 `643` 条流形边，检测相邻两面在观察空间朝向异号（`front != adjacentFront`）的真轮廓边（实测每视角命中约 `30 ~ 45` 条候选边），透视投影后减去探针中心写入共享数组。
+2. **持久极角身份与确定性破平局**：第 `i` 号线程固定绑定扇面极角 `angle ∈ [-61°, +61°]` 的极坐标射线，求与所有候选轮廓边的最外侧包络交点（同极径按源边下标破平局，消除 `InterlockedAdd` 原子槽位抢占随机性），并做透视校正重心反解 `edgeT = t * a.z / lerp(b.z, a.z, t)`。实测 `121` 个视角共 `15,488` 个采样点与 CPU 双精度参考解的最大重投影偏差仅 **`0.00033 px`**。
+3. **双限幅五点对称平滑（`SmoothJaw`）**：因为每个样本拥有持久的极角身份，即便底层支撑三角边发生切换，相邻样本在视平面依然有序连续。Kernel 施加首尾收缩钉死笔尖切向的 5 点对称平滑，同时用**局部采样间距的 `8%`**（保护下巴尖微小转折）与 **`1440p` 下 `0.5 px` 投影位移上限**（防止特写放大时笔带脱离脸廓）双重软限幅：
+
+```hlsl
+// ToonJawContour.compute: 双限幅五点对称平滑，首尾自动收缩窗口锚定笔尖且不压平切线
+float2 SmoothJaw(uint i)
+{
+    uint reach = min(i, SAMPLE_COUNT - 1u - i);
+    uint r1 = min(reach, 1u), r2 = min(reach, 2u);
+    float2 p = projected[i];
+    float2 a = projected[i - r1], b = projected[i + r1];
+    float2 c = projected[i - r2], d = projected[i + r2];
+    float2 diff = ((a - p) + (b - p) + (c - p) + (d - p)) * 0.2f;
+
+    float limitSq = (0.08f * 0.08f) * dot(b - a, b - a);
+    float inverseLimitSq = rcp(max(limitSq, 1e-16f)) + _JawSmoothing.y;
+    return diff * rsqrt(1.0f + dot(diff, diff) * inverseLimitSq);
+}
+```
+
+   实测在 `30°` 环绕的 `756` 次换边事件中，相邻帧等效暗线宽跳变 P95 从 **`1.666 px` 降至 `0.617 px`**，超过 `1 px` 的跳变从 **`121` 次压到仅 `7` 次**。
+4. **深度遮挡前的并行前缀和弧长**：在片元深度测试**之前**，用 7 步对数步长并行前缀和算出整条下颌包络的归一化弧长 `result.w ∈ [0, 1]`（再按稳定系数与极角序号混合以锚定笔压极值点）。
+
+> **为什么弧长必须在深度测试前算完？**  
+> 当一缕前刘海垂下来挡住半边脸颊时，如果按屏幕可见片段重算参数，遮挡物两侧的下颌线会各自重新起笔；而在 Compute 阶段预先完成全弧长前缀和后，硬件深度测试只负责裁剪不可见片段，刘海左右露出的两段下颌线依然自然延续同一笔毛笔压感与飞白节奏。
+
+绘制阶段（`ToonJawContour.shader`）直接把预建的 `128` 段静态丝带挂入 `VividToonOutline` 队列（`ZWrite Off, ZTest LEqual, ColorMask 0 1`）：
+
+- **外置笔幅（`_InkOutward = 1`）+ 纯深度前推**：丝带中心线钉在几何轮廓上，笔幅向脸外侧单向展开以免侵占脸颊受光面，且**仅将裁剪空间 `p.z` 向相机微推 `1.5 ~ 2.6 mm` 而不改动屏幕投影 `xy`**；
+- **正脸近景减压（`_InkFrontRelief`）**：当视线与面部正前方夹角进入 `8° ~ 14°` 以内时自动降低不透明度并在 TSR 抖动下混入 Tent 滤波，使正面特写下巴额外墨量减轻 **`20.2%`**（画面等效暗线宽从 `1.520 px` 收至 `1.133 px`），消除了正脸下巴线过于死硬的问题。
+
+---
+
+## 四、与 TSR 时域超分的死磕：从微移滞后、细线断触到跟拍相位稳定
+
+手绘线条真正棘手的地方不在静帧，而在 **`753×848 → 1280×1440`**（TSR Balanced，24 相位周期）下的动态时域表现。整个迭代周期中投入最多精力的部分，正是和 TSR 的亚像素抖动与历史重投影博弈：
+
+### 1. 极慢速摇镜的线心滞后与飞白呼吸（`VividToonHairInkMotion`）
+
+在 `0.5 ~ 3 px` 的慢速推拉或平移镜头中，TSR 的时域历史累积会让细墨线产生轻微跟随滞后，干笔飞白缺口两侧也会因不同抖动相位交替采样到干/湿边界而出现明暗呼吸。
+
+在 `VividToonHairCore.hlsl` 中，顶点着色器用当前与上一帧**非抖动**矩阵投影同一材质点测出刚体相对屏幕速度，并通过局部蒙皮形变门限 `deformSq` 自动排除发梢自身摆动：
+
+- **纯横向亚像素前导**：仅沿垂直于笔触的法向施加峰值 `< 0.24` 渲染像素的前导补偿 `dot(float2(dx.y, dy.y), motion.xy)`，**绝不沿弧长方向滑动笔刷纹理**；
+- **各向异性 Mip 展宽 + Tent 覆盖率过渡**：用 `SAMPLE_TEXTURE2D_GRAD` 将沿笔触弧长方向的 `_InkProfile` 采样梯度放大 `1 + slide` 倍以稳住飞白过渡，同时将横向覆盖率从 Box 滤波平滑切向 `0.75 ~ 1.35 px` 的三角 Tent 核。
+
+在独立 D3D12 Player 配平全部抖动相位的无损帧测量中，中央刘海的线心残差波动显著下降：
+
+| 微移运镜轨迹（`0.625 m` 参考深度） | 帧数 | 线心波动 P95（优化前 → 优化后） | 降幅 |
+| :--- | :---: | :---: | :---: |
+| **正向横移 `3 px`** | `41` | `0.0802 px` → **`0.0407 px`** | **`-49.3%`** |
+| **反向横移 `3 px`** | `41` | `0.0742 px` → **`0.0304 px`** | **`-59.0%`** |
+| **正弦往复折返 `±1.5 px`** | `81` | `0.1475 px` → **`0.0498 px`** | **`-66.2%`** |
+| **斜向平移 `3 × 2 px`** | `41` | `0.0813 px` → **`0.0354 px`** | **`-56.5%`** |
+| **`3 px` 平移后急停**（停下当帧平均残差） | `81` | `0.2281 px` → **`0.0513 px`** | **`-77.5%`** |
+
+### 2. 近景细外扩线的“串珠断行”修复（`VIVID_TOON_THIN_OUTLINE`）
+
+引入 `ToonOutlineWidthBaker` 为角色烘焙“左重右轻”的方向性 `COLOR.r` 线宽场后，主笔方向层次立刻立住了，但被压细到 `COLOR.r ≈ 0.22 ~ 0.30` 的右侧细发与右肩外沿在内部渲染分辨率下几何宽度不足 `0.4 px`，大量扫描行漏过光栅采样中心，白底平均断行率高达 **`54.25%`**。
+
+> **迭代中踩过的死胡同**：第一版曾尝试直接提高细线墨色对比度来补偿 TSR 变淡，结果在纯跟拍镜头下反而放大了不同抖动相位间的高频闪烁，当场回滚舍弃。
+
+最终在 `VividToonOutlinePass.hlsl` 落地的方案是 **“拓宽近景几何光栅足迹 + 严守油墨面积守恒”**：在近景（`1.5 ~ 2.25 × nearDist` 内平滑退出）将细线几何外扩足迹垫宽至 `min(_OutlineThinLineWidth, 8 * geoWidthPx)`（默认 `1.08` 渲染像素），确保每个扫描行必命中光栅采样点；同时按实际线宽与光栅宽度的面积比反比例压低片元 `opacity`（仅颜色目标做 `SrcAlpha OneMinusSrcAlpha` 混合，速度目标仍写满完整矢量），且保留 `COLOR.r == 0` 处的 `discard` 剔除。
+
+拖动下方 `1:1` 原生像素对比滑块，可以直接观察右侧脸旁长发、外侧细发丝与右肩外沿的白底覆盖率修复效果：
+
+<ImageCompare
+  client:visible
+  before="/images/vividrp/toon-ink/thin_ink_before_1x.webp"
+  after="/images/vividrp/toon-ink/thin_ink_after_1x.webp"
+  beforeLabel="优化前 · 亚像素外扩漏采断行 (54.25%)"
+  afterLabel="优化后 · 1.08 px 保面积光栅拓宽 (0% 断行)"
+  caption="原生 1:1 像素局部裁切：799,488 个扫描行样本统计下，外侧细发 (67.91%→0%)、脸侧长发 (70.24%→0%) 与右肩外沿 (34.86%→0%) 断行率全部归零"
+  alt="近景亚像素细描边白底断行修复前后的 1:1 原生像素对比"
+/>
+
+对 `799,488` 个行帧样本的无损回读统计显示，三处细线断行率全部降至 **`0%`**，相邻帧有墨/无墨跳变从 **`408,051` 次（`51.51%`）归零**，21 组动作×部位组合中有 20 组 TSR 成片高频亮度 RMS 明确降低（降幅 `18.2% ~ 62.9%`）。
+
+### 3. 跟拍相位闪烁与“面部外扩速度陷阱”
+
+即便修好了静态覆盖率，在“相机与角色同速平移（纯跟拍）”镜头下，右侧细发外缘依然残留着肉眼可见的高频明暗蠕动。GPU 局部读回揭示了根因：外扩描边是在背景之上新挤出的一圈几何像素，如果 `ToonOutlinePass` 不更新 `MotionVectors` 缓冲，这圈像素就会沿用背景天空或墙面留下的速度——纯跟拍时角色相对屏幕静止，背景却在后退，导致外缘向右 `2 px` 处测出 `1.146 px` 的伪重投影速度，TSR 每帧都在错误地丢弃历史（历史帧计数均值仅 `4.71 / 16`）。
+
+为此做了两步改造：
+
+1. **平滑法线固定迁至 `UV7`，释放 `TEXCOORD4` 跑单遍 MRT 速度输出**：Unity 的 `SkinnedMeshRenderer` 在开启 `PerObjectData.MotionVectors` 时固定通过 `TEXCOORD4` 注入上一帧蒙皮顶点位置。我们将切线空间平滑法线统一规范到 `UV7`，让 `VertToonOutline` 同时对当前与上一帧无抖动裁剪坐标执行完全一致的 `VividToonExtrudeClipPosition`，在单遍双目标 MRT 中同步写出外扩线条自身的运动矢量。
+2. **面部速度源隔离（防止与下颌丝带交叉增粗）**：初次给所有材质接通外扩速度后，发现在步行叠加快摆镜头下，脸颊下颌换边处反而出现了局部增粗！排查发现：GPU 下颌丝带 `JawContour` 是不写速度的（`ColorMask 0 1`），当它跨过写入了外扩速度的脸部 `ToonSkin` 描边时，线条两侧的 TSR 运动源发生跳变。最终在 `ToonSkin.shader` 中将第二附件设为 `Blend 1 SrcAlpha OneMinusSrcAlpha`，并在 Face 模式下令 `writeVelocity = 0`（身体与丝袜仍写 `1`），让面部轮廓统一继承底下皮肤表面的运动矢量，交叉增粗随即消失。
+
+![相机纯跟拍下右侧细发稳定性实测：接入同步 MRT 外扩速度后，TSR 历史计数恢复至满值 16，24 个起始相位的 7.5–15 Hz 高频亮度 RMS 全部压平（下降 67.5%）](/images/vividrp/toon-ink/tsr_follow_phase_plate.webp)
+
+实测在纯跟拍下，右侧细发外缘的 `7.5 ~ 15 Hz` 高频亮度 RMS 从 **`1.134` 降至 `0.369`（`-67.48%`，24/24 个 TSR 起始相位全部下降）**，跨相位离散度下降 **`61.05%`**，收敛到了与完全静止镜头（`0.3685`）一致的水平。
+
+> **顺手拔掉的一个 D3D12 `ZTest Equal` 编译器暗坑**：在 V1 首次打 Windows D3D12 独立 Player 包时，转动相机曾出现零星的三角形黑斑。排查证实并非矩阵变换公式不一致，而是 `PreDepth / GBuffer / MotionVectors` 与开启 `ZTest Equal` 的 `VividToonForward` 混用了 FXC 与 DXC 编译路径导致光栅深度微差；将全部相关 Pass 显式统一为 `#pragma use_dxc` 后，363 帧跨端逐帧核查黑斑计数彻底归零。
+
+---
+
+## 五、拒绝“肉眼玄学”：零污染宣纸分源与双相机 TSR 终态对比器
+
+在 TSR 管线里调试 `1~2` 像素的描边有一个极易误判的陷阱：**如果你在同一个相机里画一条左右 A/B 分割线，或者在帧间切换材质，分割线本身就会污染 TSR 的邻域色彩钳制（Neighborhood Clamping）与历史缓冲，而重跑一次又会错开抖动相位或骨骼时刻**。
+
+为了拿到可复现的定量证据，我为这套系统配套了两级零侵入调试器：
+
+1. **单帧同相位宣纸分源视图（`ToonOutlineDebugViewPass` + `FinalBlit.shader`）**：
+   - 不改材质、不重跑主相机，仅在 `ToonOutlinePass` 末尾复用已完成的深度缓冲，将 `Hull`、`Surface Ink`、`GPU Jaw Ribbon` 的单帧覆盖率分别写入一张 `RGBA8` 调试纹理的 `R / G / B` 通道；
+   - 在 `FinalBlit` 中实时补偿当帧抖动偏移并以剩余白度平方映射宣纸对比度，一键切换 `Compare (Wipe)`、`Side by Side`、`Added Ink Only`、`Stroke Sources` 与 `Added Ink on Scene`；
+   - 经独立校验构建在 `16,602,144` 个内部像素上逐位比对，开启该视图对主场景 Color、Depth、MotionVectors 的**像素改动计数严格为 `0`**。
+2. **双路独立历史 TSR 终态滑动对比（`ToonOutlineTsrComparison`）**：
+   - 切到 `Compare (TSR Final)` 模式时，系统在后台维护一台隐藏参考相机，同步主相机的姿态与非抖动投影矩阵，但拥有**独立的 `EntityId`、独立曝光与独立 TSR 历史缓冲**；
+   - 绘制参考相机的两个 Toon Renderer List 时临时置全局变量 `_VividToonHullOnly = 1` 关停表面墨线与下颌丝带，待主相机与参考相机**各自独立完成完整的 TSR 时域重建后**，才在 `FinalBlit` 中做鼠标可拖拽的终态分屏合成（合成开销仅 `+4.4 μs`）；
+   - 对 480 帧无损输出剔除分割线后的 **`883,745,280` 个像素**做逐通道核对，滑动分屏两侧与各自独立常规渲染的不一致像素数为 **`0`**。
+
+---
+
+## 六、实测性能账本与工程边界
+
+在 Unity `7000.0.0a22` Windows D3D12 独立 Player（RTX 5070 Ti · `TSR Balanced 753×848 → 1280×1440` · Kuro 31 个 `SkinnedMeshRenderer` / `45,525` Tris / `316` 骨骼，关闭录像回读，8 轮进程交错冷启动共 `57,600` 帧原生硬件时间戳）下，整套描边与墨线系统的真实 GPU 开销如下：
+
+| 管线阶段 / 模块 | 实测 GPU 中位数耗时 | 增量 / 资源开销 | 备注 |
+| :--- | :---: | :---: | :--- |
+| **`TraceJaw` 下颌极坐标追踪**（Compute） | **`7.01 μs`**（`0.007 ms`） | `0 B` GC Alloc / `2 × 128 × float4` Buffer | 每可见相机仅 `1` 个 `128` 线程组，片上 `groupshared` 闭环 |
+| **`ToonCharacterForwardPass`**（含 `UV5/UV6` 表面墨线） | **`318.30 μs`**（`0.318 ms`） | 相比无顶点控宽等值基线约 `+1.1 μs`（落在组间波动内） | 表面墨线内联在角色前向着色内，`0` 额外 Draw Call |
+| **`ToonOutlinePass`**（基础单目标外扩 + `Jaw_Ribbon`） | **`15.63 ~ 16.05 μs`** | `COLOR.r` 控宽增量约 `+0.42 μs` | 含全身背面外扩与 `128` 段下颌静态丝带同队列绘制 |
+| **`ToonOutlinePass`**（开启双目标 MRT 同步运动矢量） | **`18.00 ~ 20.43 μs`** | **`+4.27 ~ +5.94 μs`** | 换来跟拍外缘高频闪烁 `-67.5%`，对下游 TSR 耗时无显著增加（`0.344 ms`） |
+
+### 当前局限与下一步演进方向
+
+1. **从刚性单值下颌向蒙皮与多段轮廓推广**：目前的 `ToonJawContourProbe` 针对绑定在头骨上的刚性星形（单值极径包络）下颌区域设计，尚不支持大幅张嘴的面部骨骼蒙皮形变或身体任意凹多面体的多连通轮廓切分；下一步计划将流形边提取推广到蒙皮变形后的 GPU 顶点缓冲与分段局部探针。
+2. **编辑器交互式样条画笔**：目前 `ToonSurfaceInkBaker` 通过 `UV0` 折线锚点与 `AnimationCurve` 配方非破坏性生成 `UV5/UV6`（配合 `ToonOutlineWidthWindow` 的 3D 视口笔刷刷写 `COLOR.r`），后续可以在 SceneView 上直接做交互式样条绘制并实时回写 `UV0` 路径点。

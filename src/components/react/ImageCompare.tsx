@@ -5,13 +5,23 @@ interface Props {
   after: string;
   beforeLabel?: string;
   afterLabel?: string;
+  /** Optional caption rendered below the comparison viewport. */
+  caption?: string;
   /** Initial divider position, 0–100. */
   initial?: number;
   alt?: string;
 }
 
 /** Drag (or use arrow keys) to compare two renders of the same frame. */
-export default function ImageCompare({ before, after, beforeLabel = 'Before', afterLabel = 'After', initial = 50, alt = '' }: Props) {
+export default function ImageCompare({
+  before,
+  after,
+  beforeLabel = 'Before',
+  afterLabel = 'After',
+  caption,
+  initial = 50,
+  alt = '',
+}: Props) {
   const [pos, setPos] = useState(initial);
   const box = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
@@ -53,8 +63,23 @@ export default function ImageCompare({ before, after, beforeLabel = 'Before', af
           style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}
           draggable={false}
         />
-        <span className="absolute top-3 left-3 rounded bg-black/60 px-2 py-0.5 text-xs text-white">{beforeLabel}</span>
-        <span className="absolute top-3 right-3 rounded bg-black/60 px-2 py-0.5 text-xs text-white">{afterLabel}</span>
+        {/* Pane-clipped badges: never collide or bleed across the divider line */}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}
+        >
+          <span className="absolute top-3 left-3 max-w-[calc(50%-1rem)] rounded bg-black/70 px-2.5 py-1 text-xs leading-snug text-white backdrop-blur-xs">
+            {beforeLabel}
+          </span>
+        </div>
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{ clipPath: `inset(0 0 0 ${pos}%)` }}
+        >
+          <span className="absolute top-3 right-3 max-w-[calc(50%-1rem)] rounded bg-black/70 px-2.5 py-1 text-right text-xs leading-snug text-white backdrop-blur-xs">
+            {afterLabel}
+          </span>
+        </div>
         <div className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white/90" style={{ left: `${pos}%` }} />
         {/* The handle is clamped so it stays fully visible at the edges. */}
         <div
@@ -71,6 +96,11 @@ export default function ImageCompare({ before, after, beforeLabel = 'Before', af
           ⇆
         </div>
       </div>
+      {caption && (
+        <figcaption className="mt-2 text-center text-xs leading-relaxed text-faint">
+          {caption}
+        </figcaption>
+      )}
     </figure>
   );
 }

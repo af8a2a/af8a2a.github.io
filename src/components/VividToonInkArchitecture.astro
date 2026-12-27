@@ -1,0 +1,177 @@
+---
+/**
+ * Zero-JS Astro architecture diagram for VividRP's three-track parallel
+ * hand-drawn ink & outline subsystem (Inverted Hull + UV5/UV6 Surface Ink +
+ * GPU Polar Jaw Contour Ribbon) and its TSR temporal integration.
+ */
+const chip =
+  'inline-block rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] leading-tight text-[#e8d3b5]';
+---
+
+<figure
+  class="not-prose my-8 rounded-[10px] border border-line bg-[#161a20] p-4 sm:p-5"
+  aria-label="VividRP 三轨并行手绘墨线与 TSR 协同架构图"
+>
+  {/* Header & Track Color Legend */}
+  <div class="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-line pb-3.5">
+    <div>
+      <div class="font-mono text-[11px] tracking-wider text-faint uppercase">
+        Three-Track Parallel Linework · TSR-Native Pipeline
+      </div>
+      <figcaption class="mt-0.5 text-base font-semibold text-ink">
+        VividRP 三轨并行手绘墨线与时域超分（TSR）协同架构
+      </figcaption>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 pt-0.5 text-[11px] text-muted">
+      <span class="inline-flex items-center gap-1.5">
+        <span class="size-2 rounded-full bg-[#9aa6b8]"></span>
+        轨道 R · 外扩基底 (Hull)
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="size-2 rounded-full bg-accent"></span>
+        轨道 G · 表面矢量墨线 (Surface Ink)
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="size-2 rounded-full bg-[#e07a68]"></span>
+        轨道 B · GPU 下颌丝带 (Jaw Ribbon)
+      </span>
+    </div>
+  </div>
+
+  <div class="space-y-0">
+    {/* Phase 1: Offline Non-Destructive Asset Compilers */}
+    <section class="rounded-lg border border-line bg-card/55 p-3.5 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded bg-white/[0.08] px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">
+            PHASE 01
+          </span>
+          <div class="text-sm font-semibold text-ink">离线非破坏性顶点与拓扑编译（保留骨骼蒙皮与 BlendShape）</div>
+        </div>
+        <span class="font-mono text-[11px] text-faint">Zero Seam-Welding / Zero Vertex-Split</span>
+      </div>
+
+      <div class="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-3">
+        <div class="rounded-md border border-line bg-bg/55 p-3">
+          <div class="text-xs font-semibold text-ink">UV7 平滑法线 + COLOR.r 线宽场</div>
+          <p class="mt-1 text-xs leading-relaxed text-muted">
+            位置焊接平滑法线写入 <code class={chip}>UV7</code>，把 <code class={chip}>TEXCOORD4</code> 留给上一帧蒙皮坐标；方向性轻重烘入 <code class={chip}>COLOR.r</code>。
+          </p>
+        </div>
+
+        <div class="rounded-md border border-line bg-bg/55 p-3">
+          <div class="text-xs font-semibold text-accent">UV5 笔触场 + UV6 二次弦误差项</div>
+          <p class="mt-1 text-xs leading-relaxed text-muted">
+            并查集连通岛烘焙弧长与横向距离 <code class={chip}>UV5(s, d, w, f)</code>、高斯二次斜率 <code class={chip}>UV6(u, f&apos;, u·f&apos;)</code> 与 <code class={chip}>256×1</code> 笔刷图。
+          </p>
+        </div>
+
+        <div class="rounded-md border border-line bg-bg/55 p-3">
+          <div class="text-xs font-semibold text-[#e07a68]">下颌 643 条流形共享边对</div>
+          <p class="mt-1 text-xs leading-relaxed text-muted">
+            跨面部对称中缝配对双邻面 <code class={chip}>(ABC, BAD)</code> 存入 <code class={chip}>_JawEdges</code>，端点 <code class={chip}>.w</code> 编码 <code class={chip}>COLOR.r - 1</code>。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    {/* Connector */}
+    <div class="flex justify-center py-1.5 text-faint" aria-hidden="true">
+      <svg class="size-4" viewBox="0 0 16 16" fill="none">
+        <path d="M8 2v11m0 0-3.5-3.5M8 13l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </div>
+
+    {/* Phase 2: Pre-Camera Compute */}
+    <section class="rounded-lg border border-line border-l-[3px] border-l-[#e07a68] bg-card/55 p-3.5 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded bg-[#e07a68]/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#e07a68]">
+            PHASE 02
+          </span>
+          <div class="text-sm font-semibold text-ink">相机前级极坐标轮廓求解（ToonJawContourProbe → TraceJaw）</div>
+        </div>
+        <span class="rounded bg-[#7ec8a3]/12 px-2 py-0.5 font-mono text-[11px] text-[#7ec8a3]">
+          7.01 μs · 0 B GC
+        </span>
+      </div>
+
+      <p class="mt-2 text-xs leading-relaxed text-muted">
+        <code class={chip}>DispatchCompute(1, 1, 1)</code> 单线程组 128 线程在 <code class={chip}>groupshared</code> 片上内存闭环：真轮廓边筛选（<code class={chip}>front != adjacentFront</code>）→ <code class={chip}>±61°</code> 固定极角最外包络求交 → 双限幅 5 点平滑（<code class={chip}>SmoothJaw</code>）→ <strong class="font-medium text-ink">深度遮挡前并行前缀和归一化弧长</strong>，写出 <code class={chip}>_JawCurve</code>。
+      </p>
+    </section>
+
+    {/* Connector */}
+    <div class="flex justify-center py-1.5 text-faint" aria-hidden="true">
+      <svg class="size-4" viewBox="0 0 16 16" fill="none">
+        <path d="M8 2v11m0 0-3.5-3.5M8 13l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </div>
+
+    {/* Phase 3: RenderGraph Three-Track Execution */}
+    <section class="rounded-lg border border-line border-l-[3px] border-l-accent bg-card/55 p-3.5 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded bg-accent/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-accent">
+            PHASE 03
+          </span>
+          <div class="text-sm font-semibold text-ink">RenderGraph 主链路三轨汇合（共用 VividToonLine.hlsl 距离与解析积分核）</div>
+        </div>
+        <span class="font-mono text-[11px] text-faint">.vrdg Pass Execution</span>
+      </div>
+
+      <div class="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+        <div class="rounded-md border border-line bg-bg/55 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-accent">1. ToonCharacterForwardPass</span>
+            <code class={chip}>0 额外 Draw</code>
+          </div>
+          <p class="mt-1.5 text-xs leading-relaxed text-muted">
+            在 <code class={chip}>ToonHair / ToonBang / ToonLit</code> 主着色内联求值<strong class="font-medium text-ink">轨道 G（Surface Ink）</strong>：<code class={chip}>UV6</code> 协方差消去折线弦误差 → <code class={chip}>ddx/ddy</code> 换算像素距离 → 微速法向前导与各向异性飞白采样。
+          </p>
+        </div>
+
+        <div class="rounded-md border border-line bg-bg/55 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-ink">2. ToonOutlinePass</span>
+            <code class={chip}>18.0 μs MRT</code>
+          </div>
+          <p class="mt-1.5 text-xs leading-relaxed text-muted">
+            同队列绘制<strong class="font-medium text-ink">轨道 R（增强外扩）</strong>与<strong class="font-medium text-[#e07a68]">轨道 B（下颌丝带）</strong>：近景细线垫宽至 <code class={chip}>1.08 px</code> 保面积减不透明度防断触；单遍双目标 MRT 同步写出外扩速度（Face 模式自动屏蔽防交叉增粗）。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    {/* Connector */}
+    <div class="flex justify-center py-1.5 text-faint" aria-hidden="true">
+      <svg class="size-4" viewBox="0 0 16 16" fill="none">
+        <path d="M8 2v11m0 0-3.5-3.5M8 13l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </div>
+
+    {/* Phase 4: TSR + Dual-Tier Zero-Intrusion Diagnostics */}
+    <section class="rounded-lg border border-line border-l-[3px] border-l-warm bg-card/55 p-3.5 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded bg-warm/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-warm">
+            PHASE 04
+          </span>
+          <div class="text-sm font-semibold text-ink">TSR 24 相位时域超分重建 + 双层零污染诊断闭环</div>
+        </div>
+        <span class="font-mono text-[11px] text-faint">753×848 → 1280×1440</span>
+      </div>
+
+      <div class="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+        <div class="rounded-md border border-line bg-bg/55 p-2.5 text-xs leading-relaxed text-muted">
+          <strong class="font-medium text-ink">单帧宣纸三色分源（ToonOutlineDebugViewPass）</strong>：重放 <code class={chip}>RGBA8</code> 覆盖率（R=外扩 / G=表面墨线 / B=下颌丝带），对主场景颜色、深度与速度缓冲 <strong class="font-medium text-[#7ec8a3]">0 bit 改动</strong>。
+        </div>
+
+        <div class="rounded-md border border-line bg-bg/55 p-2.5 text-xs leading-relaxed text-muted">
+          <strong class="font-medium text-ink">双路终态滑动对比（ToonOutlineTsrComparison）</strong>：隐藏克隆相机隔离 <code class={chip}>EntityId</code> 与 TSR 历史（<code class={chip}>_VividToonHullOnly = 1</code>），在 <code class={chip}>FinalBlit</code> 后合成（<code class={chip}>+4.4 μs</code>）。
+        </div>
+      </div>
+    </section>
+  </div>
+</figure>

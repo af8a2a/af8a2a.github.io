@@ -1,0 +1,281 @@
+---
+/**
+ * Structured HTML/SVG architecture diagram for the GF2-grade AI 3D character
+ * asset production & dual-gate closed-loop iteration pipeline.
+ * Replaces mixed CJK/ASCII box-drawing art so borders, grids, and badges align
+ * cleanly across desktop and mobile viewports with zero client JS.
+ */
+const chipClass =
+  'inline-block rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] leading-tight text-[#e8d3b5]';
+---
+
+<figure
+  class="not-prose my-8 rounded-[10px] border border-line bg-[#161a20] p-4 sm:p-5"
+  aria-label="GF2 级 AI 角色资产工业化生产与自迭代管线架构图"
+>
+  {/* Header & Legend */}
+  <div class="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-line pb-3.5">
+    <div>
+      <div class="font-mono text-[11px] tracking-wider text-faint uppercase">
+        Closed-Loop Asset Compiler · 5-Stage Pipeline
+      </div>
+      <figcaption class="mt-0.5 text-base font-semibold text-ink">
+        GF2 级 AI 角色资产工业化生产与自迭代管线
+      </figcaption>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 pt-0.5 text-[11px] text-muted">
+      <span class="inline-flex items-center gap-1.5">
+        <span class="size-2 rounded-full bg-accent"></span>
+        确定性母体 / 几何脚本
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="size-2 rounded-full bg-warm"></span>
+        生成式 AI / 逆渲染解耦
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="size-2 rounded-full bg-[#7ec8a3]"></span>
+        双门禁机检与闭环回传
+      </span>
+    </div>
+  </div>
+
+  <div class="space-y-0">
+    {/* Stage 1 */}
+    <section class="rounded-lg border border-line border-l-[3px] border-l-accent bg-card/55 p-3.5 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded bg-accent/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-accent">
+            STAGE 01
+          </span>
+          <div class="text-sm font-semibold text-ink">结构化设定输入</div>
+        </div>
+        <span class="font-mono text-[11px] text-faint">Design Orthographics &amp; Part Manifest</span>
+      </div>
+
+      <p class="mt-2 text-[13px] leading-relaxed text-muted">
+        输入<strong class="font-medium text-ink">正 / 侧 / 背正交三视图</strong>与<strong class="font-medium text-ink">部件语义清单</strong>{' '}
+        <code class={chipClass}>manifest.json</code>，在建模开始前显式锁定各子网格的渲染状态契约：
+      </p>
+
+      <div class="mt-2.5 flex flex-wrap gap-1.5 text-[11px]">
+        <span class="rounded border border-line bg-bg/60 px-2 py-1 text-muted">
+          剔除模式 <code class={chipClass}>Back / NoCull</code>
+        </span>
+        <span class="rounded border border-line bg-bg/60 px-2 py-1 text-muted">
+          混合队列 <code class={chipClass}>Opaque / AlphaClip / 2-Pass Trans</code>
+        </span>
+        <span class="rounded border border-line bg-bg/60 px-2 py-1 text-muted">
+          材质曲线 <code class={chipClass}>4-Row Ramp 类别</code>
+        </span>
+      </div>
+    </section>
+
+    {/* Connector 1 -> 2 */}
+    <div class="flex justify-center py-1.5 text-faint" aria-hidden="true">
+      <svg class="size-4" viewBox="0 0 16 16" fill="none">
+        <path d="M8 2v11m0 0-3.5-3.5M8 13l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </div>
+
+    {/* Stage 2 */}
+    <section class="rounded-lg border border-line border-l-[3px] border-l-warm bg-card/55 p-3.5 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded bg-warm/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-warm">
+            STAGE 02
+          </span>
+          <div class="text-sm font-semibold text-ink">标准化母体复用 + 外装分件 3D AI 生成</div>
+        </div>
+        <span class="font-mono text-[11px] text-faint">Base Rig Reuse &amp; Part-Level 3D Gen</span>
+      </div>
+
+      <div class="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+        <div class="rounded-md border border-line bg-bg/55 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-ink">固定工业母体复用</span>
+            <span class="rounded bg-accent/12 px-1.5 py-0.5 text-[10px] font-medium text-accent">确定性基座</span>
+          </div>
+          <p class="mt-1.5 text-xs leading-relaxed text-muted">
+            复用米制 <code class={chipClass}>A-Pose</code> 素体与 <strong class="font-medium text-ink">5 层毫米级堆叠眼部头模</strong>（自带对称正交{' '}
+            <code class={chipClass}>UV1</code> 与 <code class={chipClass}>C_face_b</code> SDF 基线）；AI 仅预测脸型/体型{' '}
+            <code class={chipClass}>BlendShape</code> 系数与妆容/虹膜贴图，保底 <strong class="font-medium text-ink">90% 面部表现上限</strong>。
+          </p>
+        </div>
+
+        <div class="rounded-md border border-line bg-bg/55 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-ink">外装分件独立生成</span>
+            <span class="rounded bg-warm/15 px-1.5 py-0.5 text-[10px] font-medium text-warm">3D 生成模型</span>
+          </div>
+          <p class="mt-1.5 text-xs leading-relaxed text-muted">
+            按 <code class={chipClass}>Top</code> <code class={chipClass}>Skirt</code> <code class={chipClass}>Boots</code>{' '}
+            <code class={chipClass}>Cape</code> <code class={chipClass}>Weapon</code> 独立生成高模并在素体坐标系下装配，从源头彻底消灭整人一体生成的衣肉粘连与单壳薄纱混装。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    {/* Connector 2 -> 3 */}
+    <div class="flex justify-center py-1.5 text-faint" aria-hidden="true">
+      <svg class="size-4" viewBox="0 0 16 16" fill="none">
+        <path d="M8 2v11m0 0-3.5-3.5M8 13l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </div>
+
+    {/* Stage 3 */}
+    <section class="rounded-lg border border-line border-l-[3px] border-l-accent bg-card/55 p-3.5 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded bg-accent/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-accent">
+            STAGE 03
+          </span>
+          <div class="text-sm font-semibold text-ink">Blender / Python Agent 确定性几何精修与顶点属性编译</div>
+        </div>
+        <span class="rounded border border-[#7ec8a3]/30 bg-[#7ec8a3]/10 px-2 py-0.5 font-mono text-[10px] text-[#7ec8a3]">
+          ↺ 几何门禁回传目标
+        </span>
+      </div>
+
+      <div class="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+        <div class="rounded-md border border-line bg-bg/55 p-3">
+          <div class="text-xs font-semibold text-ink">1. 发束曲线化与拉直 UV1</div>
+          <p class="mt-1 text-xs leading-relaxed text-muted">
+            从高模提取发束引导曲线 → 脚本沿曲线扫掠带厚度截面发片，一步自动生成竖直拉直且水平对齐的 <code class={chipClass}>UV1</code> 天使环高光带。
+          </p>
+        </div>
+
+        <div class="rounded-md border border-line bg-bg/55 p-3">
+          <div class="text-xs font-semibold text-ink">2. 微件参数化替换（Kitbash）</div>
+          <p class="mt-1 text-xs leading-relaxed text-muted">
+            识别服装边缘曲线，自动贴合排布 <code class={chipClass}>3.5 mm</code> 真实螺旋编绳、独立金属搭扣、多面体宝石与 <code class={chipClass}>518</code> 片放射毛领。
+          </p>
+        </div>
+
+        <div class="rounded-md border border-line bg-bg/55 p-3">
+          <div class="text-xs font-semibold text-ink">3. 部位差异化法线编译</div>
+          <p class="mt-1 text-xs leading-relaxed text-muted">
+            服饰与素体保留写实几何法线（<code class={chipClass}>N·G ≥ 0.97</code>）；面部与离散发片按语义球心混合重投影，生成柔顺体积融合法线。
+          </p>
+        </div>
+
+        <div class="rounded-md border border-line bg-bg/55 p-3">
+          <div class="text-xs font-semibold text-ink">4. 四通道描边属性烘焙</div>
+          <p class="mt-1 text-xs leading-relaxed text-muted">
+            按 <code class={chipClass}>0.1 mm</code> 位置焊接将平滑法线编码进切线空间 <code class={chipClass}>COLOR.rgb</code>；按曲率与发梢 <code class={chipClass}>15%</code> 测地距离写入 <code class={chipClass}>COLOR.a</code> 线宽。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    {/* Connector 3 -> 4 */}
+    <div class="flex justify-center py-1.5 text-faint" aria-hidden="true">
+      <svg class="size-4" viewBox="0 0 16 16" fill="none">
+        <path d="M8 2v11m0 0-3.5-3.5M8 13l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </div>
+
+    {/* Stage 4 */}
+    <section class="rounded-lg border border-line border-l-[3px] border-l-warm bg-card/55 p-3.5 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded bg-warm/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-warm">
+            STAGE 04
+          </span>
+          <div class="text-sm font-semibold text-ink">材质语义分割 + De-Lit PBR 通道解耦</div>
+        </div>
+        <span class="rounded border border-[#7ec8a3]/30 bg-[#7ec8a3]/10 px-2 py-0.5 font-mono text-[10px] text-[#7ec8a3]">
+          ↺ 贴图门禁回传目标
+        </span>
+      </div>
+
+      <div class="mt-2.5 grid grid-cols-1 items-stretch gap-2 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
+        <div class="rounded-md border border-line bg-bg/55 p-2.5">
+          <div class="text-xs font-semibold text-ink">多视角材质语义 Mask</div>
+          <p class="mt-1 text-xs leading-relaxed text-muted">
+            分割皮肤、哑光棉布、丝缎、各向异性皮革、金属与单壳薄纱分区
+          </p>
+        </div>
+
+        <div class="flex justify-center self-center text-faint md:px-0.5" aria-hidden="true">
+          <span class="font-mono text-xs md:hidden">↓</span>
+          <span class="hidden font-mono text-sm md:inline">→</span>
+        </div>
+
+        <div class="rounded-md border border-line bg-bg/55 p-2.5">
+          <div class="text-xs font-semibold text-ink">Intrinsic 逆渲染去光影</div>
+          <p class="mt-1 text-xs leading-relaxed text-muted">
+            剥离 AI 生成贴图残存的烘焙死黑阴影、环境光渐变与假高光斑
+          </p>
+        </div>
+
+        <div class="flex justify-center self-center text-faint md:px-0.5" aria-hidden="true">
+          <span class="font-mono text-xs md:hidden">↓</span>
+          <span class="hidden font-mono text-sm md:inline">→</span>
+        </div>
+
+        <div class="rounded-md border border-line bg-bg/55 p-2.5">
+          <div class="text-xs font-semibold text-ink">PBR + Toon 通道重组</div>
+          <p class="mt-1 text-xs leading-relaxed text-muted">
+            输出纯净 <code class={chipClass}>Albedo</code> + 双通道 <code class={chipClass}>Normal</code> + <code class={chipClass}>RMO</code> 与对应四行 <code class={chipClass}>Ramp</code>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    {/* Connector 4 -> 5 */}
+    <div class="flex justify-center py-1.5 text-faint" aria-hidden="true">
+      <svg class="size-4" viewBox="0 0 16 16" fill="none">
+        <path d="M8 2v11m0 0-3.5-3.5M8 13l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </div>
+
+    {/* Stage 5 */}
+    <section class="rounded-lg border border-line border-l-[3px] border-l-[#7ec8a3] bg-card/55 p-3.5 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded bg-[#7ec8a3]/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#7ec8a3]">
+            STAGE 05
+          </span>
+          <div class="text-sm font-semibold text-ink">引擎自动装配与双层闭环验收门禁</div>
+        </div>
+        <span class="font-mono text-[11px] text-faint">Automated Dual-Gate QA Loop</span>
+      </div>
+
+      <div class="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+        <div class="rounded-md border border-line bg-bg/55 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-ink">Gate A · 硬数据审计器</span>
+            <code class={chipClass}>Asset Validator</code>
+          </div>
+          <p class="mt-1.5 text-xs leading-relaxed text-muted">
+            确定性机检米制包围盒与接地、焦点/布料非均匀边长比、<code class={chipClass}>median(N·G)</code>、<code class={chipClass}>UV1</code> 完备性、无 OIT 单壳薄纱占比及 <code class={chipClass}>≤ 4</code> 骨骼上限。
+          </p>
+        </div>
+
+        <div class="rounded-md border border-line bg-bg/55 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-ink">Gate B · 多视角转台 + VLM 评审</span>
+            <code class={chipClass}>LookDev Turntable</code>
+          </div>
+          <p class="mt-1.5 text-xs leading-relaxed text-muted">
+            统一标准灯光转台自动拍图，联合视觉大模型检验 <code class={chipClass}>3/4</code> 侧光面部 SDF 过渡、大逆光球谐与边缘光、以及纯描边 Debug 视图的硬边连续性。
+          </p>
+        </div>
+      </div>
+
+      {/* Closed-loop routing footer */}
+      <div class="mt-2.5 flex flex-col gap-2 rounded-md border border-[#7ec8a3]/25 bg-[#7ec8a3]/[0.06] px-3 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+        <div class="leading-relaxed text-muted">
+          <span class="mr-1.5 font-mono font-semibold text-warm">FAIL ↺</span>
+          未达标时自动定位故障部件：几何 / 法线 / <code class={chipClass}>UV1</code> / 描边异常回传{' '}
+          <strong class="font-medium text-accent">Stage 03</strong> 重编译；烘焙死影 / <code class={chipClass}>RMO</code> 失配回传{' '}
+          <strong class="font-medium text-warm">Stage 04</strong> 重解耦。
+        </div>
+        <div class="shrink-0 font-mono text-[11px] font-medium text-[#7ec8a3]">
+          PASS ✓ 准入 LOD0 产线
+        </div>
+      </div>
+    </section>
+  </div>
+</figure>
