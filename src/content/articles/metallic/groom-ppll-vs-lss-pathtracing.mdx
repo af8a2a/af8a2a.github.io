@@ -38,7 +38,7 @@ export const groomBenchmarks = [
 - **几何与排序**：一根发丝在屏幕上往往不到半个像素宽，常规深度缓冲无法处理多层半透明覆盖，而离线路径追踪又太慢；
 - **光传输一致性**：如果实时管线和光追参考各自维护一套材质代码和物理模拟，实时效果很难对着 Ground Truth 收敛调优。
 
-Metallic 的做法是把**实时光栅管线**和**硬件光追管线**建立在同一份 `.mgrm` v2 资产、同一套 GPU XPBD 物理模拟和同一个 `IFiberMaterialProgram` 材质契约之上。下图是两套管线在同一人像上的实机对照（左侧 61 fps 实时旗舰管线，右侧 6-Bounce 硬件 LSS 路径追踪 + DLSS-RR）：
+Metallic 的做法是把**实时光栅管线**和**硬件光追管线**建立在同一份 `.mgrm` v2 资产、同一套 GPU XPBD 物理模拟和同一个 `IFiberMaterialProgram` 材质契约之上。下图是两套管线在同一高质量人像（Annie · 256K 发丝线段）上的 1:1 实机对照（左侧实时旗舰管线，右侧 6-Bounce 硬件 LSS 路径追踪 + DLSS-RR 原生 DLAA）：
 
 ![Metallic Groom Real-Time Flagship vs Hardware LSS Path Tracing](/images/metallic/01_groom_skinsss_vs_lss_pt.jpg)
 
@@ -98,7 +98,7 @@ struct StrandPpllNode {
 
 ## 三、交互对比：Lumen 双向 GI + 统一 SkinSSS 带来的变化
 
-下面两组对比图由 Metallic `LookDev --capture` 以同一机位 1:1 像素对齐输出。拖动中间滑块可以直接对比关闭和开启 **Lumen 双向 GI + 统一 SkinSSS** 后的脸部与发丝细节：
+下面两组对比图由 Metallic 在同一高质量人像资产与固定机位下 1:1 像素对齐输出。拖动中间滑块可以直接对比关闭和开启 **Lumen 双向 GI + 统一 SkinSSS** 后的脸部与发丝细节：
 
 ### 1. 近景面部与发丝（1920×1080 原生捕获）
 
@@ -106,8 +106,8 @@ struct StrandPpllNode {
   client:visible
   before="/images/metallic/groom-article/strands_dlaa.jpg"
   after="/images/metallic/groom-article/realtime_1080.jpg"
-  beforeLabel="Strands + DLSS-DLAA"
-  afterLabel="Flagship: + Lumen GI + Unified SkinSSS"
+  beforeLabel="Strands + DLAA"
+  afterLabel="Flagship: Lumen GI + SkinSSS"
   alt="近景人像对比：关闭与开启 Lumen 双向 GI 和统一 SkinSSS"
 />
 
@@ -125,8 +125,8 @@ struct StrandPpllNode {
   client:visible
   before="/images/metallic/groom-article/base_def.jpg"
   after="/images/metallic/groom-article/flagship_def.jpg"
-  beforeLabel="Base Strands (Hair-TAA)"
-  afterLabel="Flagship (Lumen GI + SkinSSS + DLSS-DLAA)"
+  beforeLabel="Base (Hair-TAA)"
+  afterLabel="Flagship: Lumen GI + DLAA"
   alt="全景半身对比：基础 Hair-TAA 与旗舰 Lumen GI + DLSS-DLAA Post-Fringe"
 />
 
@@ -149,7 +149,7 @@ Metallic 在 `StrandTemporalResolvePass` 中给毛发单独维护了两条重投
 - **跨厂商解析 AABB 回退**：不支持硬件 LSS 的设备上自动切换到 `groomCurveMode = "aabb"`，在 `intersectGroomSegmentRay` 中对线性扫掠球包络加半球端盖做解析求交，保证内外表面命中结果与硬件 LSS 一致；
 - **零 ABI 膨胀的统一材质契约**：光追命中后，`decodeGroomRayHit` 还原切线 `tangent`、归一化圆柱外法线与根梢参数 `u`，随后经 `IFiberMaterialProgram` 调用与屏幕空间 `NativeStrands.slang` **完全一致**的 `RTXCRChiang.DOTS`（Chiang 2016 近场模型）或 `RTXCRFarField.DOTS`（d'Eon 2022 远场模型）着色程序，整个 `SceneMaterialData` 结构体仍严格保持 736 字节不变。
 
-依托这套统一的 Chiang 2016 纤维着色程序，Metallic 也内置了 6 种物理发质同屏对比展台（23,040 根发丝 / 253,440 线段，RTX 5070 Ti 1080p 仅需 `9.62 ms`）：
+依托这套统一的 Chiang 2016 纤维着色程序与零重载 GPU 材质覆盖，Metallic 支持在 256K–275K 发丝线段上实时热切换高密原生 3D Groom 发型与 6 类物理发质（RTX 5070 Ti 1080p 单帧 `7.3–8.4 ms`）：
 
 ![Metallic Groom Hair Library 6 Archetypes](/images/metallic/03_groom_hair_library.jpg)
 

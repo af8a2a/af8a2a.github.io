@@ -14,7 +14,7 @@ import FrameTimeChart from '../../components/react/FrameTimeChart.tsx';
 export const shots = [
   { src: '/images/metallic/01_groom_skinsss_vs_lss_pt.jpg', title: '实时毛发 + SkinSSS vs 硬件 LSS 光追', desc: '左：PPLL 发丝 + Separable Burley + Lumen GI + DLAA；右：动态 LSS BLAS + 6-Bounce PT + DLSS-RR' },
   { src: '/images/metallic/02_sponza_lumen_gi_vsm.jpg', title: 'Lumen 风格 GI + VSM', desc: 'Surface Cache + Global Distance Field + Radiance Cache' },
-  { src: '/images/metallic/03_groom_hair_library.jpg', title: 'Chiang 2016 物理发质库', desc: '23,040 根发丝，6 类发质对比' },
+  { src: '/images/metallic/03_groom_hair_library.jpg', title: 'Chiang 2016 物理发质与多发型库', desc: '2 款高密 3D Groom 发型 × 6 类物理发色与双散射对比（单帧 7.3–8.4 ms）' },
   { src: '/images/metallic/04_rift_valley_pcg_clouds.jpg', title: '4×4 km PCG 地形 + 动态体积云', desc: 'GPU-Driven 异步 Meshlet 流送、Virtual Texturing、云影' },
   { src: '/images/metallic/06_shell_fur_vsm_lumen.jpg', title: 'Task/Mesh Shell-Fur', desc: '层间微视差、随机早剔除 V-Buffer、World VSM + Lumen' },
   { src: '/images/metallic/07_openpbr_cloth_library.jpg', title: 'OpenPBR 织物材质展台', desc: '8 类织物 Fuzz、丝绒、蕾丝、金属丝织锦' },
@@ -36,7 +36,7 @@ export const frameTimes = [
 
 ## 渲染展示
 
-所有截图都是在 RTX 5070 Ti 上以 1920×1080 原生分辨率，从仓库内置样例离线捕获的，可以用对应命令在本地复现。
+所有截图均在 RTX 5070 Ti 上以 1920×1080 原生分辨率离线捕获自 Metallic 渲染管线（场景类样例均内置于仓库，高质量人像使用本地重建角色资产实拍）。
 
 <Gallery items={shots} />
 
